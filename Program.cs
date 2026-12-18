@@ -1,4 +1,4 @@
-namespace MVCTEMP
+namespace OjtMonitoringSystem
 {
     public class Program
     {

@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using MVCTEMP.Models;
+using OjtMonitoringSystem.Models;
 using System.Diagnostics;
 
-namespace MVCTEMP.Controllers
+namespace OjtMonitoringSystem.Controllers
 {
     public class HomeController : Controller
     {

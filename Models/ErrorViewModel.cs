@@ -1,4 +1,4 @@
-namespace MVCTEMP.Models
+namespace OjtMonitoringSystem.Models
 {
     public class ErrorViewModel
     {
