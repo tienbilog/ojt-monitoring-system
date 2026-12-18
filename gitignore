@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+.DS_Store
+# Local config (never commit connection strings or passwords)
+appsettings.*.local.json
+secrets.json
+# Local SQLite dev database
+*.db
+*.db-shm
+*.db-wal
