@@ -1,6 +1,8 @@
-using Microsoft.AspNetCore.Mvc;
-using OjtMonitoringSystem.Models;
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Models;
 
 namespace OjtMonitoringSystem.Controllers
 {
@@ -8,14 +10,15 @@ namespace OjtMonitoringSystem.Controllers
     {
         public IActionResult Index()
         {
-            return View();
+            if (User.IsInRole(Roles.Coordinator)) return RedirectToAction("Coordinator", "Dashboard");
+            if (User.IsInRole(Roles.Supervisor))  return RedirectToAction("Supervisor", "Dashboard");
+            if (User.IsInRole(Roles.Student))     return RedirectToAction("Student", "Dashboard");
+
+            // Signed in but with no known role: send back to login.
+            return RedirectToAction("Login", "Account");
         }
 
-        public IActionResult Privacy()
-        {
-            return View();
-        }
-
+        [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
