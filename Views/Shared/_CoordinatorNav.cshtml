@@ -1,0 +1,15 @@
+@{
+    string Active(string controller) =>
+        string.Equals(ViewContext.RouteData.Values["controller"]?.ToString(), controller,
+            StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+<ul class="navbar-nav me-auto">
+    <li class="nav-item">
+        <a class="nav-link @Active("Dashboard")" asp-controller="Dashboard" asp-action="Coordinator">Dashboard</a>
+    </li>
+    @* ---- Add your own links below, one <li> each. Do not edit other members' lines. ---- *@
+    @* Member A: Accounts *@
+    @* Member B: Companies, Placements, Weekly reports (read-only) *@
+    @* Member C: Time logs (read-only) *@
+    @* Member D: Monitoring is the Dashboard; Export CSV, Evaluations *@
+</ul>
