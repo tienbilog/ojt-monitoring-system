@@ -5,6 +5,7 @@ namespace OjtMonitoringSystem.Models;
 
 public class WeeklyReport
 {
+    [Key]
     public int ReportId { get; set; }
     public int PlacementId { get; set; }
 
