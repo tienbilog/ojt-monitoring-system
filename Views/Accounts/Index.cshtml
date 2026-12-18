@@ -1,0 +1,103 @@
+@model OjtMonitoringSystem.ViewModels.AccountIndexViewModel
+@using OjtMonitoringSystem.Constants
+@{
+    ViewData["Title"] = "Accounts";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h1 class="h3 mb-0">Accounts</h1>
+        <span class="text-muted small">
+            Active students: @Model.ActiveStudents / @Model.MaxActiveStudents
+        </span>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">Create account</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+        <input type="text" name="search" value="@Model.Search" class="form-control"
+               placeholder="Search name, email or student no." />
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="role" class="form-select">
+            <option value="">All roles</option>
+            <option value="@Roles.Student" selected="@(Model.Role == Roles.Student)">Students</option>
+            <option value="@Roles.Supervisor" selected="@(Model.Role == Roles.Supervisor)">Supervisors</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="status" class="form-select">
+            <option value="">Active and inactive</option>
+            <option value="active" selected="@(Model.Status == "active")">Active</option>
+            <option value="inactive" selected="@(Model.Status == "inactive")">Inactive</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-2 d-grid">
+        <button type="submit" class="btn btn-outline-secondary">Filter</button>
+    </div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Student no.</th>
+                <th>Program</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr>
+                <td>@item.FullName</td>
+                <td>@item.Email</td>
+                <td>@item.RoleName</td>
+                <td>@item.StudentNumber</td>
+                <td>@item.Program</td>
+                <td>
+                    @if (item.IsActive)
+                    {
+                        <span class="badge text-bg-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-secondary">Inactive</span>
+                    }
+                </td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Edit</a>
+
+                    <form asp-action="ResetPassword" asp-route-id="@item.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('Generate a new password for @item.FullName? The old one stops working.');">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Reset password</button>
+                    </form>
+
+                    @if (item.IsActive)
+                    {
+                        <form asp-action="Deactivate" asp-route-id="@item.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Deactivate this account? They can no longer log in, but their records are kept.');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="Reactivate" asp-route-id="@item.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-success">Reactivate</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (!Model.Items.Any())
+        {
+            <tr><td colspan="7" class="text-center text-muted py-4">No accounts found.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

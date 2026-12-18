@@ -1,0 +1,70 @@
+@model OjtMonitoringSystem.ViewModels.CreateAccountViewModel
+@using OjtMonitoringSystem.Constants
+@{
+    ViewData["Title"] = "Create account";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Create account</h1>
+
+        <form asp-action="Create" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Role" class="form-label"></label>
+                <select asp-for="Role" class="form-select" id="roleSelect">
+                    <option value="@Roles.Student">Student</option>
+                    <option value="@Roles.Supervisor">Supervisor</option>
+                </select>
+                <span asp-validation-for="Role" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" />
+                <span asp-validation-for="FullName" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" autocomplete="off" />
+                <div class="form-text">Student email for students, work email for supervisors.</div>
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+
+            <div id="studentFields">
+                <div class="mb-3">
+                    <label asp-for="StudentNumber" class="form-label"></label>
+                    <input asp-for="StudentNumber" class="form-control" />
+                    <span asp-validation-for="StudentNumber" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Program" class="form-label"></label>
+                    <input asp-for="Program" class="form-control" />
+                    <span asp-validation-for="Program" class="text-danger"></span>
+                </div>
+            </div>
+
+            <p class="text-muted small">
+                A one-time password is generated when you save. You will see it once, so be ready to copy it.
+            </p>
+
+            <button type="submit" class="btn btn-primary">Create account</button>
+            <a asp-action="Index" class="btn btn-link">Cancel</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var role = document.getElementById('roleSelect');
+            var fields = document.getElementById('studentFields');
+            function toggle() { fields.style.display = role.value === '@Roles.Student' ? '' : 'none'; }
+            role.addEventListener('change', toggle);
+            toggle();
+        })();
+    </script>
+}
