@@ -1,66 +1,52 @@
-@model List<OjtMonitoringSystem.ViewModels.CompanyViewModel>
-
+@model OjtMonitoringSystem.ViewModels.CompaniesIndexViewModel
 @{
     ViewData["Title"] = "Companies";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Companies</h1>
-    @if (User.IsInRole("Coordinator"))
-    {
-        <a asp-action="Create" class="btn btn-primary">Add company</a>
-    }
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h1 class="h3 mb-0">Companies</h1>
+        <span class="text-muted small">Companies: @Model.Items.Count / @Model.MaxCompanies</span>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">Add company</a>
 </div>
 
-@if (Model.Count == 0)
-{
-    <p class="text-muted">No companies yet. Add the first one.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Contact person</th>
-                    <th>Contact email</th>
-                    <th>MOA status</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var company in Model)
-                {
-                    // Pick a badge color based on the MOA status
-                    string badgeClass = "bg-secondary";
-                    if (company.MoaStatus == "Signed")
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Address</th>
+                <th>Contact</th>
+                <th>MOA status</th>
+                <th class="text-end">Active interns</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var c in Model.Items)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td class="text-break">@c.Address</td>
+                <td>
+                    @c.ContactPerson
+                    @if (!string.IsNullOrEmpty(c.ContactEmail))
                     {
-                        badgeClass = "bg-success";
+                        <div class="text-muted small">@c.ContactEmail</div>
                     }
-                    else if (company.MoaStatus == "Pending")
-                    {
-                        badgeClass = "bg-warning text-dark";
-                    }
-                    else if (company.MoaStatus == "Expired")
-                    {
-                        badgeClass = "bg-danger";
-                    }
-
-                    <tr>
-                        <td>@company.Name</td>
-                        <td>@company.ContactPerson</td>
-                        <td>@company.ContactEmail</td>
-                        <td><span class="badge @badgeClass">@company.MoaStatus</span></td>
-                        <td class="text-end">
-                            @if (User.IsInRole("Coordinator"))
-                            {
-                                <a asp-action="Edit" asp-route-id="@company.CompanyId" class="btn btn-sm btn-outline-secondary">Edit</a>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-}
+                </td>
+                <td><partial name="_MoaBadge" model="c.MoaStatus" /></td>
+                <td class="text-end">@c.ActiveInterns</td>
+                <td class="text-end">
+                    <a asp-action="Edit" asp-route-id="@c.CompanyId" class="btn btn-sm btn-outline-primary">Edit</a>
+                </td>
+            </tr>
+        }
+        @if (!Model.Items.Any())
+        {
+            <tr><td colspan="6" class="text-center text-muted py-4">No companies yet. Add the first one.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,9 @@
+@model string
+@using OjtMonitoringSystem.Constants
+@{
+    var css = "text-bg-secondary";
+    if (Model == MoaStatus.Signed) { css = "text-bg-success"; }
+    else if (Model == MoaStatus.Pending) { css = "text-bg-warning"; }
+    else if (Model == MoaStatus.Expired) { css = "text-bg-danger"; }
+}
+<span class="badge @css">@Model</span>

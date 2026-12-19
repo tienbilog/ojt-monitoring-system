@@ -1,0 +1,43 @@
+@model OjtMonitoringSystem.ViewModels.CompanyViewModel
+@{
+    var isEdit = Model.CompanyId > 0;
+}
+
+<form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.CompanyId : (int?)null)" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Address" class="form-label"></label>
+        <input asp-for="Address" class="form-control" />
+        <span asp-validation-for="Address" class="text-danger"></span>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="ContactPerson" class="form-label"></label>
+            <input asp-for="ContactPerson" class="form-control" />
+            <span asp-validation-for="ContactPerson" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="ContactEmail" class="form-label"></label>
+            <input asp-for="ContactEmail" class="form-control" />
+            <span asp-validation-for="ContactEmail" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="MoaStatus" class="form-label"></label>
+        <select asp-for="MoaStatus" asp-items="@(new SelectList(OjtMonitoringSystem.ViewModels.MoaChoices.All))" class="form-select"></select>
+        <div class="form-text">Memorandum of Agreement with the school.</div>
+        <span asp-validation-for="MoaStatus" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">@(isEdit ? "Save changes" : "Add company")</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>

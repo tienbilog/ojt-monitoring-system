@@ -1,54 +1,12 @@
 @model OjtMonitoringSystem.ViewModels.CompanyViewModel
-
 @{
     ViewData["Title"] = "Add company";
 }
 
-<h1 class="h3 mb-3">Add company</h1>
-
-<div class="row">
-    <div class="col-md-6">
-        <form asp-action="Create" method="post">
-            @* Shows validation errors that don't belong to one field *@
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-            <div class="mb-3">
-                <label asp-for="Name" class="form-label"></label>
-                <input asp-for="Name" class="form-control" />
-                <span asp-validation-for="Name" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Address" class="form-label"></label>
-                <input asp-for="Address" class="form-control" />
-                <span asp-validation-for="Address" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="ContactPerson" class="form-label"></label>
-                <input asp-for="ContactPerson" class="form-control" />
-                <span asp-validation-for="ContactPerson" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="ContactEmail" class="form-label"></label>
-                <input asp-for="ContactEmail" class="form-control" />
-                <span asp-validation-for="ContactEmail" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="MoaStatus" class="form-label"></label>
-                <select asp-for="MoaStatus" class="form-select">
-                    <option value="Pending">Pending</option>
-                    <option value="Signed">Signed</option>
-                    <option value="Expired">Expired</option>
-                </select>
-                <span asp-validation-for="MoaStatus" class="text-danger"></span>
-            </div>
-
-            <button type="submit" class="btn btn-primary">Save company</button>
-            <a asp-action="Index" class="btn btn-link">Cancel</a>
-        </form>
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Add company</h1>
+        <partial name="_Form" model="Model" />
     </div>
 </div>
 

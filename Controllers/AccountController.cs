@@ -21,7 +21,6 @@ public class AccountController : Controller
         _signInManager = signInManager;
     }
 
-    // ---------- Login ----------
 
     [HttpGet, AllowAnonymous]
     public IActionResult Login(string? returnUrl = null)

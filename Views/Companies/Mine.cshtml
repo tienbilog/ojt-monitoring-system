@@ -1,0 +1,35 @@
+@model List<OjtMonitoringSystem.ViewModels.CompanyListItem>
+@{
+    ViewData["Title"] = "My company";
+}
+
+<h1 class="h3 mb-3">My company</h1>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">
+        You are not assigned to a company yet. Your coordinator will assign interns to you.
+    </div>
+}
+
+@foreach (var c in Model)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+                <h2 class="h5 card-title">@c.Name</h2>
+                <partial name="_MoaBadge" model="c.MoaStatus" />
+            </div>
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Address</dt>
+                <dd class="col-sm-9">@(string.IsNullOrEmpty(c.Address) ? "Not provided" : c.Address)</dd>
+                <dt class="col-sm-3">Contact person</dt>
+                <dd class="col-sm-9">@(string.IsNullOrEmpty(c.ContactPerson) ? "Not provided" : c.ContactPerson)</dd>
+                <dt class="col-sm-3">Contact email</dt>
+                <dd class="col-sm-9">@(string.IsNullOrEmpty(c.ContactEmail) ? "Not provided" : c.ContactEmail)</dd>
+                <dt class="col-sm-3">Your active interns here</dt>
+                <dd class="col-sm-9">@c.ActiveInterns</dd>
+            </dl>
+        </div>
+    </div>
+}
