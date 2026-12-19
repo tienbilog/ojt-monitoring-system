@@ -1,0 +1,64 @@
+@model OjtMonitoringSystem.ViewModels.StudentProgressViewModel
+
+@{
+    ViewData["Title"] = "My progress";
+
+    // Always use "." for decimals inside the style attribute, whatever the language setting is
+    string percentText = Model.PercentComplete.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+<h1 class="h3 mb-3">My progress</h1>
+
+@if (!Model.HasPlacement)
+{
+    <p class="text-muted">You do not have a placement yet. Please contact your coordinator.</p>
+}
+else
+{
+    <p class="mb-1">
+        <strong>@Model.CompanyName</strong>
+        &nbsp;|&nbsp; @Model.StartDate.ToString("MMM d, yyyy") to @Model.EndDate.ToString("MMM d, yyyy")
+    </p>
+
+    @if (Model.Status == "Completed")
+    {
+        <div class="alert alert-success mt-3">Congratulations! You completed your required hours.</div>
+    }
+    else if (Model.IsBehindSchedule)
+    {
+        <div class="alert alert-warning mt-3">
+            You are behind schedule. Try to log more hours and submit them for approval.
+        </div>
+    }
+
+    <div class="progress my-4" style="height: 28px;">
+        <div class="progress-bar" role="progressbar"
+             style="width: @(percentText)%;"
+             aria-valuenow="@percentText" aria-valuemin="0" aria-valuemax="100">
+            @percentText%
+        </div>
+    </div>
+
+    <div class="row text-center">
+        <div class="col-md-4 mb-3">
+            <div class="border rounded p-3">
+                <div class="fs-3">@Model.ApprovedHours.ToString("0.0")</div>
+                <div class="text-muted">Approved hours</div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="border rounded p-3">
+                <div class="fs-3">@Model.RemainingHours.ToString("0.0")</div>
+                <div class="text-muted">Hours remaining</div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="border rounded p-3">
+                <div class="fs-3">@Model.RequiredHours.ToString("0.0")</div>
+                <div class="text-muted">Required hours</div>
+            </div>
+        </div>
+    </div>
+
+    <p class="text-muted small">Only approved time logs count toward your progress.</p>
+}
