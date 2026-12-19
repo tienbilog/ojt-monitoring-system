@@ -82,6 +82,7 @@ namespace OjtMonitoringSystem
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
                 await db.Database.EnsureCreatedAsync();
                 await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+                await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
             }
 
             app.Run();
