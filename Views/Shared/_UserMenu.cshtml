@@ -1,0 +1,36 @@
+@using Microsoft.AspNetCore.Identity
+@using OjtMonitoringSystem.Constants
+@using OjtMonitoringSystem.Models
+@inject UserManager<ApplicationUser> UserManager
+@{
+    var currentUser = await UserManager.GetUserAsync(User);
+    var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName)
+        ? currentUser!.FullName
+        : User.Identity?.Name;
+    var roleLabel = User.IsInRole(Roles.Coordinator) ? "Coordinator"
+        : User.IsInRole(Roles.Supervisor) ? "Supervisor"
+        : User.IsInRole(Roles.Student) ? "Student" : "";
+}
+<ul class="navbar-nav ms-md-auto align-items-md-center">
+    <li class="nav-item dropdown">
+        <a class="nav-link dropdown-toggle" href="#" id="userMenu" role="button"
+           data-bs-toggle="dropdown" aria-expanded="false">
+            @displayName
+            @if (roleLabel != "")
+            {
+                <span class="badge text-bg-secondary ms-1">@roleLabel</span>
+            }
+        </a>
+        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
+            <li>
+                <a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword">Change password</a>
+            </li>
+            <li><hr class="dropdown-divider" /></li>
+            <li>
+                <form asp-controller="Account" asp-action="Logout" method="post" class="px-3">
+                    <button type="submit" class="btn btn-link p-0 text-decoration-none">Log out</button>
+                </form>
+            </li>
+        </ul>
+    </li>
+</ul>

@@ -4,6 +4,8 @@ using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Extensions;
 using OjtMonitoringSystem.Models;
+using Microsoft.AspNetCore.Mvc.Authorization;
+using OjtMonitoringSystem.Filters;
 
 namespace OjtMonitoringSystem
 {
@@ -14,7 +16,11 @@ namespace OjtMonitoringSystem
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options =>
+            {
+            options.Filters.Add(new AuthorizeFilter());   // login required everywhere by default
+            options.Filters.Add<AccountStatusFilter>();   // deactivated / must-change-password
+            });
 
             // Database:Provider = "Sqlite" (default, zero setup) or "SqlServer" (Azure SQL / LocalDB / hosted)
             var provider = builder.Configuration["Database:Provider"] ?? "Sqlite";
@@ -36,6 +42,14 @@ namespace OjtMonitoringSystem
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
+
+            builder.Services.ConfigureApplicationCookie(options =>
+            {
+            options.LoginPath = "/Account/Login";
+            options.AccessDeniedPath = "/Account/AccessDenied";
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+            });
 
             builder.Services.AddFeatureServices();
 
