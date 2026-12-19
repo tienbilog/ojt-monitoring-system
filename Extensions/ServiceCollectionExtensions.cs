@@ -1,3 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
+using OjtMonitoringSystem.Services;
+using OjtMonitoringSystem.Services.Contracts;
+
 namespace OjtMonitoringSystem.Extensions;
 
 public static class ServiceCollectionExtensions
@@ -8,8 +12,10 @@ public static class ServiceCollectionExtensions
         // A: (nothing yet)
         // B: services.AddScoped<IPlacementService, PlacementService>();
         // C: (add your lines here)
-        // D: services.AddScoped<IProgressService, ProgressService>();
-        //    services.AddScoped<IHoursSummaryQuery, HoursSummaryQuery>();
+        // D:
+        services.AddScoped<IProgressService, ProgressService>();
+        services.AddScoped<IHoursSummaryQuery, HoursSummaryQuery>();
+
         return services;
     }
 }

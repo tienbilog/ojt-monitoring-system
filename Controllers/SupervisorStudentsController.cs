@@ -1,26 +1,55 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
-using OjtMonitoringSystem.Services;
+using OjtMonitoringSystem.Data;
+using OjtMonitoringSystem.Extensions;
+using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION: shows the students assigned to the supervisor.
-// After Sync 1: get the supervisor with User.GetUserId() and use
-// IPlacementService.GetPlacementsForSupervisorAsync (Member B's service).
 [Authorize(Roles = Roles.Supervisor)]
 public class SupervisorStudentsController : Controller
 {
-    // GET /SupervisorStudents
-    public IActionResult Index()
+    private readonly ApplicationDbContext _db;
+    private readonly IHoursSummaryQuery _query;
+
+    public SupervisorStudentsController(ApplicationDbContext db, IHoursSummaryQuery query)
     {
-        // Filter in the query, not in the view (authorization checklist)
-        List<HoursSummaryRowViewModel> myStudents = TempMonitoringData
-            .GetRows(null, null, null)
-            .Where(r => TempMonitoringData.SupervisorPlacementIds.Contains(r.PlacementId))
+        _db = db;
+        _query = query;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        var userId = User.GetUserId();
+
+        var placementIds = await _db.Placements
+            .Where(p => p.SupervisorId == userId)
+            .Select(p => p.PlacementId)
+            .ToListAsync();
+
+        var allRows = await _query.GetRowsAsync(null, null, null);
+        var myRows = allRows
+            .Where(r => placementIds.Contains(r.PlacementId))
+            .Select(r => new HoursSummaryRowViewModel
+            {
+                PlacementId = r.PlacementId,
+                StudentName = r.StudentName,
+                CompanyId = r.CompanyId,
+                CompanyName = r.CompanyName,
+                Status = r.Status,
+                StartDate = r.StartDate,
+                EndDate = r.EndDate,
+                RequiredHours = r.RequiredHours,
+                ApprovedHours = r.ApprovedHours,
+                RemainingHours = r.RemainingHours,
+                PercentComplete = r.PercentComplete,
+                IsBehindSchedule = r.IsBehindSchedule
+            })
             .ToList();
 
-        return View(myStudents);
+        return View(myRows);
     }
 }

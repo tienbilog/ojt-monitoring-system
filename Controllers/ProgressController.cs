@@ -1,25 +1,42 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
-using OjtMonitoringSystem.Services;
+using OjtMonitoringSystem.Data;
+using OjtMonitoringSystem.Extensions;
+using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION (MS-007): fake data, fake "logged-in student".
-// After Sync 1: get the student with User.GetUserId() and read the
-// numbers from IProgressService.
 [Authorize(Roles = Roles.Student)]
 public class ProgressController : Controller
 {
-    // GET /Progress  -> the student's own progress
-    public IActionResult Index()
-    {
-        StudentProgressViewModel model = new StudentProgressViewModel();
+    private readonly ApplicationDbContext _db;
+    private readonly IHoursSummaryQuery _query;
 
-        HoursSummaryRowViewModel? row = TempMonitoringData
-            .GetRows(null, null, null)
-            .FirstOrDefault(r => r.PlacementId == TempMonitoringData.CurrentStudentPlacementId);
+    public ProgressController(ApplicationDbContext db, IHoursSummaryQuery query)
+    {
+        _db = db;
+        _query = query;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        var model = new StudentProgressViewModel();
+        var userId = User.GetUserId();
+
+        var placement = await _db.Placements
+            .FirstOrDefaultAsync(p => p.StudentId == userId);
+
+        if (placement == null)
+        {
+            model.HasPlacement = false;
+            return View(model);
+        }
+
+        var rows = await _query.GetRowsAsync(null, null, null);
+        var row = rows.FirstOrDefault(r => r.PlacementId == placement.PlacementId);
 
         if (row == null)
         {

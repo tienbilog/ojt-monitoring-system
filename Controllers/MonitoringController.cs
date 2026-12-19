@@ -4,46 +4,76 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Services;
+using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION (MS-010, MS-011): fake data.
-// After Sync 1: replace TempMonitoringData.GetRows with IHoursSummaryQuery.
-// The coordinator can only VIEW and EXPORT here, never change anything.
 [Authorize(Roles = Roles.Coordinator)]
 public class MonitoringController : Controller
 {
-    // GET /Monitoring?companyId=1&status=Active&search=maria
-    public IActionResult Index(int? companyId, string? status, string? search)
-    {
-        MonitoringViewModel model = new MonitoringViewModel();
-        model.CompanyId = companyId;
-        model.Status = status;
-        model.Search = search;
-        model.Rows = TempMonitoringData.GetRows(companyId, status, search);
+    private readonly IHoursSummaryQuery _query;
 
-        model.Companies = new List<SelectListItem>();
-        foreach (var company in TempMonitoringData.Companies)
+    public MonitoringController(IHoursSummaryQuery query)
+    {
+        _query = query;
+    }
+
+    public async Task<IActionResult> Index(int? companyId, string? status, string? search)
+    {
+        var rows = await _query.GetRowsAsync(companyId, status, search);
+
+        var model = new MonitoringViewModel
         {
-            SelectListItem item = new SelectListItem();
-            item.Value = company.Key.ToString();
-            item.Text = company.Value;
-            model.Companies.Add(item);
-        }
+            CompanyId = companyId,
+            Status = status,
+            Search = search,
+            Rows = rows.Select(r => new HoursSummaryRowViewModel
+            {
+                PlacementId = r.PlacementId,
+                StudentName = r.StudentName,
+                CompanyId = r.CompanyId,
+                CompanyName = r.CompanyName,
+                Status = r.Status,
+                StartDate = r.StartDate,
+                EndDate = r.EndDate,
+                RequiredHours = r.RequiredHours,
+                ApprovedHours = r.ApprovedHours,
+                RemainingHours = r.RemainingHours,
+                PercentComplete = r.PercentComplete,
+                IsBehindSchedule = r.IsBehindSchedule
+            }).ToList(),
+            Companies = new List<SelectListItem>()
+        };
+
+        var companies = await _query.GetCompaniesAsync();
+        foreach (var c in companies)
+            model.Companies.Add(new SelectListItem { Value = c.Key.ToString(), Text = c.Value });
 
         return View(model);
     }
 
-    // GET /Monitoring/Export?companyId=1&status=Active  -> downloads a CSV file.
-    // It uses the SAME GetRows method and filters as the page above,
-    // so the numbers in the file match the table.
-    public IActionResult Export(int? companyId, string? status, string? search)
+    public async Task<IActionResult> Export(int? companyId, string? status, string? search)
     {
-        List<HoursSummaryRowViewModel> rows = TempMonitoringData.GetRows(companyId, status, search);
-        string csv = HoursCsvWriter.BuildCsv(rows);
+        var rows = await _query.GetRowsAsync(companyId, status, search);
+        var viewModels = rows.Select(r => new HoursSummaryRowViewModel
+        {
+            PlacementId = r.PlacementId,
+            StudentName = r.StudentName,
+            CompanyId = r.CompanyId,
+            CompanyName = r.CompanyName,
+            Status = r.Status,
+            StartDate = r.StartDate,
+            EndDate = r.EndDate,
+            RequiredHours = r.RequiredHours,
+            ApprovedHours = r.ApprovedHours,
+            RemainingHours = r.RemainingHours,
+            PercentComplete = r.PercentComplete,
+            IsBehindSchedule = r.IsBehindSchedule
+        }).ToList();
 
-        // Add a BOM at the start so Excel reads names with accents correctly
+        string csv = HoursCsvWriter.BuildCsv(viewModels);
+
         UTF8Encoding encoding = new UTF8Encoding(true);
         byte[] bytes = encoding.GetPreamble().Concat(encoding.GetBytes(csv)).ToArray();
 

@@ -1,92 +1,105 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
-using OjtMonitoringSystem.Services;
+using OjtMonitoringSystem.Data;
+using OjtMonitoringSystem.Extensions;
+using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION (MS-009): evaluations are kept in a list in memory.
-//   Supervisor  -> Create (only for their own COMPLETED placements)
-//   Coordinator -> Index  (read-only list of all evaluations)
 public class EvaluationsController : Controller
 {
-    private static List<EvaluationViewModel> _evaluations = new List<EvaluationViewModel>();
+    private readonly ApplicationDbContext _db;
 
-    // GET /Evaluations/Create?placementId=2  -> empty form
-    [Authorize(Roles = Roles.Supervisor)]
-    public IActionResult Create(int placementId)
+    public EvaluationsController(ApplicationDbContext db)
     {
-        EvaluationViewModel model = new EvaluationViewModel();
-        model.PlacementId = placementId;
+        _db = db;
+    }
 
-        IActionResult? problem = CheckPlacement(model);
-        if (problem != null)
-        {
-            return problem;
-        }
+    [Authorize(Roles = Roles.Supervisor)]
+    public async Task<IActionResult> Create(int placementId)
+    {
+        var model = new EvaluationViewModel { PlacementId = placementId };
+        var problem = await CheckPlacement(model);
+        if (problem != null) return problem;
 
         return View(model);
     }
 
-    // POST /Evaluations/Create  -> form submitted
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = Roles.Supervisor)]
-    public IActionResult Create(EvaluationViewModel model)
+    public async Task<IActionResult> Create(EvaluationViewModel model)
     {
-        // This also fills in the student and company name for us
-        IActionResult? problem = CheckPlacement(model);
-        if (problem != null)
-        {
-            return problem;
-        }
+        var problem = await CheckPlacement(model);
+        if (problem != null) return problem;
 
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
+        if (!ModelState.IsValid) return View(model);
 
-        _evaluations.Add(model);
+        var eval = new Evaluation
+        {
+            PlacementId = model.PlacementId,
+            Punctuality = (byte)model.Punctuality,
+            WorkQuality = (byte)model.WorkQuality,
+            Initiative = (byte)model.Initiative,
+            Teamwork = (byte)model.Teamwork,
+            Professionalism = (byte)model.Professionalism,
+            AverageScore = model.GetAverage(),
+            Comments = model.Comments
+        };
+
+        _db.Evaluations.Add(eval);
+        await _db.SaveChangesAsync();
+
         return RedirectToAction("Index", "SupervisorStudents");
     }
 
-    // GET /Evaluations  -> coordinator sees all, read-only
     [Authorize(Roles = Roles.Coordinator)]
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View(_evaluations);
+        var list = await _db.Evaluations
+            .Include(e => e.Placement).ThenInclude(p => p.Student)
+            .Include(e => e.Placement).ThenInclude(p => p.Company)
+            .Select(e => new EvaluationViewModel
+            {
+                PlacementId = e.PlacementId,
+                StudentName = e.Placement.Student.FullName,
+                CompanyName = e.Placement.Company.Name,
+                Punctuality = e.Punctuality,
+                WorkQuality = e.WorkQuality,
+                Initiative = e.Initiative,
+                Teamwork = e.Teamwork,
+                Professionalism = e.Professionalism,
+                AverageScore = e.AverageScore,
+                Comments = e.Comments
+            })
+            .ToListAsync();
+
+        return View(list);
     }
 
-    // Checks the rules shared by both Create actions.
-    // Returns null when everything is OK, or the result to send back.
-    private IActionResult? CheckPlacement(EvaluationViewModel model)
+    private async Task<IActionResult?> CheckPlacement(EvaluationViewModel model)
     {
-        HoursSummaryRowViewModel? placement = TempMonitoringData
-            .GetRows(null, null, null)
-            .FirstOrDefault(r => r.PlacementId == model.PlacementId);
+        var userId = User.GetUserId();
 
-        if (placement == null)
-        {
-            return NotFound();
-        }
+        var placement = await _db.Placements
+            .Include(p => p.Student)
+            .Include(p => p.Company)
+            .FirstOrDefaultAsync(p => p.PlacementId == model.PlacementId);
 
-        // Ownership: the placement must be assigned to this supervisor
-        if (!TempMonitoringData.SupervisorPlacementIds.Contains(placement.PlacementId))
-        {
-            return Forbid();
-        }
+        if (placement == null) return NotFound();
 
-        // Only Completed placements can be evaluated,
-        // and only one evaluation per placement
-        bool alreadyEvaluated = _evaluations.Any(e => e.PlacementId == placement.PlacementId);
-        if (placement.Status != "Completed" || alreadyEvaluated)
-        {
+        // TS-11 Ownership check
+        if (placement.SupervisorId != userId) return Forbid();
+
+        bool alreadyEvaluated = await _db.Evaluations.AnyAsync(e => e.PlacementId == placement.PlacementId);
+        if (placement.Status != PlacementStatus.Completed || alreadyEvaluated)
             return RedirectToAction("Index", "SupervisorStudents");
-        }
 
-        model.StudentName = placement.StudentName;
-        model.CompanyName = placement.CompanyName;
+        model.StudentName = placement.Student.FullName;
+        model.CompanyName = placement.Company.Name;
         return null;
     }
 }
