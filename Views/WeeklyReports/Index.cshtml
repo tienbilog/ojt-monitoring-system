@@ -9,6 +9,11 @@
     <a asp-action="Create" class="btn btn-primary">Submit report</a>
 </div>
 
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-info">@TempData["Message"]</div>
+}
+
 @if (Model.Count == 0)
 {
     <p class="text-muted">You have not submitted any reports yet.</p>

@@ -1,65 +1,29 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Data;
+using OjtMonitoringSystem.Extensions;
+using OjtMonitoringSystem.Models;
+using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION: uses hard-coded lists instead of the database (MS-008).
-// Three kinds of users use this controller, so every action has its own role:
+// MS-008. Every action has its own role:
 //   Student     -> Index, Create, Edit   (their own reports only)
 //   Supervisor  -> Reviews, Review       (assigned students only)
 //   Coordinator -> All, Details          (read-only)
-// After Sync 1:
-//   - get the user with User.GetUserId() instead of the fake values below
-//   - replace the static lists with ApplicationDbContext
 public class WeeklyReportsController : Controller
 {
-    // ---------- Sample data ----------
+    private readonly ApplicationDbContext _db;
+    private readonly IPlacementService _placementService;
 
-    // Pretend the logged-in student is Maria, who has placement 1.
-    private const int CurrentStudentPlacementId = 1;
-
-    // Pretend the logged-in supervisor is assigned to placements 1 and 2.
-    private static List<int> _supervisorPlacementIds = new List<int> { 1, 2 };
-
-    // placement id -> student name / company name
-    private static Dictionary<int, string> _studentNames = new Dictionary<int, string>
+    public WeeklyReportsController(ApplicationDbContext db, IPlacementService placementService)
     {
-        { 1, "Maria Santos" },
-        { 2, "Juan Dela Cruz" }
-    };
-
-    private static Dictionary<int, string> _companyNames = new Dictionary<int, string>
-    {
-        { 1, "Acme Software" },
-        { 2, "Bright Logistics" }
-    };
-
-    private static List<WeeklyReportViewModel> _reports = new List<WeeklyReportViewModel>
-    {
-        new WeeklyReportViewModel
-        {
-            ReportId = 1, PlacementId = 1, WeekStartDate = new DateTime(2026, 11, 30),
-            Summary = "Set up the project and fixed three small bugs.",
-            LearningsAndChallenges = "Learned how to use Git branches.",
-            SupervisorComment = "Good start. Keep your commits small.",
-            SubmittedAt = new DateTime(2026, 12, 4, 16, 30, 0)
-        },
-        new WeeklyReportViewModel
-        {
-            ReportId = 2, PlacementId = 1, WeekStartDate = new DateTime(2026, 12, 7),
-            Summary = "Built the login form and wrote basic tests.",
-            LearningsAndChallenges = "Validation was confusing at first.",
-            SubmittedAt = new DateTime(2026, 12, 11, 17, 0, 0)
-        },
-        new WeeklyReportViewModel
-        {
-            ReportId = 3, PlacementId = 2, WeekStartDate = new DateTime(2026, 12, 7),
-            Summary = "Helped sort and label warehouse deliveries.",
-            SubmittedAt = new DateTime(2026, 12, 11, 15, 45, 0)
-        }
-    };
+        _db = db;
+        _placementService = placementService;
+    }
 
     // =====================================================
     // STUDENT
@@ -67,20 +31,38 @@ public class WeeklyReportsController : Controller
 
     // GET /WeeklyReports  -> my reports
     [Authorize(Roles = Roles.Student)]
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        List<WeeklyReportViewModel> myReports = _reports
-            .Where(r => r.PlacementId == CurrentStudentPlacementId)
-            .OrderByDescending(r => r.WeekStartDate)
-            .ToList();
+        string userId = User.GetUserId() ?? "";
 
-        return View(myReports);
+        // Filter in the query, so a student never even loads other students' reports
+        List<WeeklyReport> reports = await _db.WeeklyReports
+            .Where(r => r.Placement.StudentId == userId)
+            .OrderByDescending(r => r.WeekStartDate)
+            .ToListAsync();
+
+        List<WeeklyReportViewModel> model = new List<WeeklyReportViewModel>();
+        foreach (WeeklyReport report in reports)
+        {
+            model.Add(ToViewModel(report));
+        }
+
+        return View(model);
     }
 
     // GET /WeeklyReports/Create  -> empty form
     [Authorize(Roles = Roles.Student)]
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
+        string userId = User.GetUserId() ?? "";
+
+        Placement? placement = await _placementService.GetActivePlacementForStudentAsync(userId);
+        if (placement == null)
+        {
+            TempData["Message"] = "You need an active placement before you can submit a report.";
+            return RedirectToAction("Index");
+        }
+
         WeeklyReportViewModel model = new WeeklyReportViewModel();
 
         // Suggest this week's Monday
@@ -95,16 +77,28 @@ public class WeeklyReportsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = Roles.Student)]
-    public IActionResult Create(WeeklyReportViewModel model)
+    public async Task<IActionResult> Create(WeeklyReportViewModel model)
     {
+        string userId = User.GetUserId() ?? "";
+
+        // The placement comes from the logged-in student, never from the form
+        Placement? placement = await _placementService.GetActivePlacementForStudentAsync(userId);
+        if (placement == null)
+        {
+            TempData["Message"] = "You need an active placement before you can submit a report.";
+            return RedirectToAction("Index");
+        }
+
         if (!model.IsMonday())
         {
             ModelState.AddModelError("WeekStartDate", "Week start must be a Monday.");
         }
 
         // One report per placement per week
-        bool alreadyExists = _reports.Any(r => r.PlacementId == CurrentStudentPlacementId
-                                               && r.WeekStartDate.Date == model.WeekStartDate.Date);
+        DateTime weekStart = model.WeekStartDate.Date;
+        bool alreadyExists = await _db.WeeklyReports
+            .AnyAsync(r => r.PlacementId == placement.PlacementId && r.WeekStartDate == weekStart);
+
         if (alreadyExists)
         {
             ModelState.AddModelError("WeekStartDate", "A report for this week was already submitted.");
@@ -115,72 +109,87 @@ public class WeeklyReportsController : Controller
             return View(model);
         }
 
-        // Set these on the server. Never trust them from the form.
-        model.ReportId = _reports.Max(r => r.ReportId) + 1;
-        model.PlacementId = CurrentStudentPlacementId;
-        model.SupervisorComment = null;
-        model.SubmittedAt = DateTime.Now;
+        WeeklyReport report = new WeeklyReport();
+        report.PlacementId = placement.PlacementId;
+        report.WeekStartDate = weekStart;
+        report.Summary = model.Summary;
+        report.LearningsAndChallenges = model.LearningsAndChallenges;
+        report.SubmittedAt = DateTime.UtcNow;
 
-        _reports.Add(model);
+        _db.WeeklyReports.Add(report);
+        await _db.SaveChangesAsync();
+
         return RedirectToAction("Index");
     }
 
     // GET /WeeklyReports/Edit/2  -> form filled in
     [Authorize(Roles = Roles.Student)]
-    public IActionResult Edit(int id)
+    public async Task<IActionResult> Edit(int id)
     {
-        WeeklyReportViewModel? report = _reports.FirstOrDefault(r => r.ReportId == id);
+        string userId = User.GetUserId() ?? "";
+
+        WeeklyReport? report = await _db.WeeklyReports
+            .Include(r => r.Placement)
+            .FirstOrDefaultAsync(r => r.ReportId == id);
+
         if (report == null)
         {
             return NotFound();
         }
 
         // Ownership: students can only open their own reports
-        if (report.PlacementId != CurrentStudentPlacementId)
+        if (report.Placement.StudentId != userId)
         {
             return Forbid();
         }
 
         // Once the supervisor has commented, the student cannot edit
-        if (report.IsLocked())
+        if (!string.IsNullOrWhiteSpace(report.SupervisorComment))
         {
             return Forbid();
         }
 
-        return View(report);
+        return View(ToViewModel(report));
     }
 
     // POST /WeeklyReports/Edit  -> form submitted
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = Roles.Student)]
-    public IActionResult Edit(WeeklyReportViewModel model)
+    public async Task<IActionResult> Edit(WeeklyReportViewModel model)
     {
-        WeeklyReportViewModel? existing = _reports.FirstOrDefault(r => r.ReportId == model.ReportId);
-        if (existing == null)
+        string userId = User.GetUserId() ?? "";
+
+        WeeklyReport? report = await _db.WeeklyReports
+            .Include(r => r.Placement)
+            .FirstOrDefaultAsync(r => r.ReportId == model.ReportId);
+
+        if (report == null)
         {
             return NotFound();
         }
 
-        if (existing.PlacementId != CurrentStudentPlacementId)
+        if (report.Placement.StudentId != userId)
         {
             return Forbid();
         }
 
-        if (existing.IsLocked())
+        if (!string.IsNullOrWhiteSpace(report.SupervisorComment))
         {
             return Forbid();
         }
 
         if (!ModelState.IsValid)
         {
-            model.WeekStartDate = existing.WeekStartDate;   // not editable, so reload it
+            model.WeekStartDate = report.WeekStartDate;   // not editable, so reload it
             return View(model);
         }
 
         // Only these two fields can be changed by the student
-        existing.Summary = model.Summary;
-        existing.LearningsAndChallenges = model.LearningsAndChallenges;
+        report.Summary = model.Summary;
+        report.LearningsAndChallenges = model.LearningsAndChallenges;
+
+        await _db.SaveChangesAsync();
 
         return RedirectToAction("Index");
     }
@@ -191,47 +200,62 @@ public class WeeklyReportsController : Controller
 
     // GET /WeeklyReports/Reviews  -> reports of my students
     [Authorize(Roles = Roles.Supervisor)]
-    public IActionResult Reviews()
+    public async Task<IActionResult> Reviews()
     {
-        List<WeeklyReportViewModel> reports = _reports
-            .Where(r => _supervisorPlacementIds.Contains(r.PlacementId))
-            .ToList();
+        string userId = User.GetUserId() ?? "";
 
-        return View(BuildRows(reports));
+        IQueryable<WeeklyReport> query = _db.WeeklyReports
+            .Where(r => r.Placement.SupervisorId == userId);
+
+        return View(await BuildRowsAsync(query));
     }
 
     // GET /WeeklyReports/Review/3  -> comment form
     [Authorize(Roles = Roles.Supervisor)]
-    public IActionResult Review(int id)
+    public async Task<IActionResult> Review(int id)
     {
-        WeeklyReportViewModel? report = _reports.FirstOrDefault(r => r.ReportId == id);
+        string userId = User.GetUserId() ?? "";
+
+        WeeklyReport? report = await _db.WeeklyReports
+            .Include(r => r.Placement)
+            .ThenInclude(p => p.Student)
+            .FirstOrDefaultAsync(r => r.ReportId == id);
+
         if (report == null)
         {
             return NotFound();
         }
 
         // Ownership: only the supervisor of this student
-        if (!_supervisorPlacementIds.Contains(report.PlacementId))
+        bool owns = await _placementService.SupervisorOwnsPlacementAsync(userId, report.PlacementId);
+        if (!owns)
         {
             return Forbid();
         }
 
-        return View(BuildReviewModel(report));
+        return View(ToReviewModel(report));
     }
 
     // POST /WeeklyReports/Review  -> comment submitted
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = Roles.Supervisor)]
-    public IActionResult Review(WeeklyReportReviewViewModel model)
+    public async Task<IActionResult> Review(WeeklyReportReviewViewModel model)
     {
-        WeeklyReportViewModel? existing = _reports.FirstOrDefault(r => r.ReportId == model.ReportId);
-        if (existing == null)
+        string userId = User.GetUserId() ?? "";
+
+        WeeklyReport? report = await _db.WeeklyReports
+            .Include(r => r.Placement)
+            .ThenInclude(p => p.Student)
+            .FirstOrDefaultAsync(r => r.ReportId == model.ReportId);
+
+        if (report == null)
         {
             return NotFound();
         }
 
-        if (!_supervisorPlacementIds.Contains(existing.PlacementId))
+        bool owns = await _placementService.SupervisorOwnsPlacementAsync(userId, report.PlacementId);
+        if (!owns)
         {
             return Forbid();
         }
@@ -239,12 +263,14 @@ public class WeeklyReportsController : Controller
         if (!ModelState.IsValid)
         {
             // The read-only parts were not posted, so load them again
-            WeeklyReportReviewViewModel again = BuildReviewModel(existing);
+            WeeklyReportReviewViewModel again = ToReviewModel(report);
             again.SupervisorComment = model.SupervisorComment;
             return View(again);
         }
 
-        existing.SupervisorComment = model.SupervisorComment;
+        report.SupervisorComment = model.SupervisorComment;
+        await _db.SaveChangesAsync();
+
         return RedirectToAction("Reviews");
     }
 
@@ -254,58 +280,76 @@ public class WeeklyReportsController : Controller
 
     // GET /WeeklyReports/All  -> every report
     [Authorize(Roles = Roles.Coordinator)]
-    public IActionResult All()
+    public async Task<IActionResult> All()
     {
-        return View(BuildRows(_reports));
+        return View(await BuildRowsAsync(_db.WeeklyReports));
     }
 
     // GET /WeeklyReports/Details/2  -> one report, read-only
     [Authorize(Roles = Roles.Coordinator)]
-    public IActionResult Details(int id)
+    public async Task<IActionResult> Details(int id)
     {
-        WeeklyReportViewModel? report = _reports.FirstOrDefault(r => r.ReportId == id);
+        WeeklyReport? report = await _db.WeeklyReports
+            .Include(r => r.Placement)
+            .ThenInclude(p => p.Student)
+            .FirstOrDefaultAsync(r => r.ReportId == id);
+
         if (report == null)
         {
             return NotFound();
         }
 
-        ViewBag.StudentName = _studentNames[report.PlacementId];
-        return View(report);
+        ViewBag.StudentName = report.Placement.Student.FullName;
+        return View(ToViewModel(report));
     }
 
     // =====================================================
     // Helpers
     // =====================================================
 
-    private List<WeeklyReportListItemViewModel> BuildRows(List<WeeklyReportViewModel> reports)
+    private static WeeklyReportViewModel ToViewModel(WeeklyReport report)
     {
-        List<WeeklyReportListItemViewModel> rows = new List<WeeklyReportListItemViewModel>();
-
-        foreach (WeeklyReportViewModel r in reports.OrderByDescending(x => x.WeekStartDate))
-        {
-            WeeklyReportListItemViewModel row = new WeeklyReportListItemViewModel();
-            row.ReportId = r.ReportId;
-            row.PlacementId = r.PlacementId;
-            row.StudentName = _studentNames[r.PlacementId];
-            row.CompanyName = _companyNames[r.PlacementId];
-            row.WeekStartDate = r.WeekStartDate;
-            row.SubmittedAt = r.SubmittedAt ?? DateTime.Now;
-            row.IsReviewed = r.IsLocked();   // reviewed = a supervisor comment is saved
-            rows.Add(row);
-        }
-
-        return rows;
+        WeeklyReportViewModel model = new WeeklyReportViewModel();
+        model.ReportId = report.ReportId;
+        model.PlacementId = report.PlacementId;
+        model.WeekStartDate = report.WeekStartDate;
+        model.Summary = report.Summary;
+        model.LearningsAndChallenges = report.LearningsAndChallenges;
+        model.SupervisorComment = report.SupervisorComment;
+        model.SubmittedAt = report.SubmittedAt;
+        return model;
     }
 
-    private WeeklyReportReviewViewModel BuildReviewModel(WeeklyReportViewModel report)
+    private static WeeklyReportReviewViewModel ToReviewModel(WeeklyReport report)
     {
         WeeklyReportReviewViewModel model = new WeeklyReportReviewViewModel();
         model.ReportId = report.ReportId;
-        model.StudentName = _studentNames[report.PlacementId];
+        model.StudentName = report.Placement.Student.FullName;
         model.WeekStartDate = report.WeekStartDate;
         model.Summary = report.Summary;
         model.LearningsAndChallenges = report.LearningsAndChallenges;
         model.SupervisorComment = report.SupervisorComment ?? "";
         return model;
+    }
+
+    // Turns a report query into list rows (used by the supervisor and coordinator lists)
+    private async Task<List<WeeklyReportListItemViewModel>> BuildRowsAsync(IQueryable<WeeklyReport> query)
+    {
+        List<WeeklyReportListItemViewModel> rows = await query
+            .OrderByDescending(r => r.WeekStartDate)
+            .Select(r => new WeeklyReportListItemViewModel
+            {
+                ReportId = r.ReportId,
+                PlacementId = r.PlacementId,
+                StudentName = r.Placement.Student.FullName,
+                CompanyName = r.Placement.Company.Name,
+                WeekStartDate = r.WeekStartDate,
+                SubmittedAt = r.SubmittedAt,
+                // reviewed = a supervisor comment is saved
+                IsReviewed = r.SupervisorComment != null && r.SupervisorComment != ""
+            })
+            .ToListAsync();
+
+        return rows;
     }
 }

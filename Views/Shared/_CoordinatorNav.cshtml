@@ -11,7 +11,17 @@
     <li class="nav-item">
         <a class="nav-link @Active("Accounts")" asp-controller="Accounts" asp-action="Index">Accounts</a>
     </li>
-    @* Member B: Companies, Placements, Weekly reports (read-only) *@
+
+    <li class="nav-item">
+        <a class="nav-link @Active("Companies")" asp-controller="Companies" asp-action="Index">Companies</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @Active("Placements")" asp-controller="Placements" asp-action="Index">Placements</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @Active("WeeklyReports")" asp-controller="WeeklyReports" asp-action="All">Weekly reports</a>
+    </li>
+
     @* Member C: Time logs (read-only) *@
     @* Member D: Monitoring is the Dashboard; Export CSV, Evaluations *@
 </ul>

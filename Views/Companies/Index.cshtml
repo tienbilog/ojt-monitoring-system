@@ -6,7 +6,10 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Companies</h1>
-    <a asp-action="Create" class="btn btn-primary">Add company</a>
+    @if (User.IsInRole("Coordinator"))
+    {
+        <a asp-action="Create" class="btn btn-primary">Add company</a>
+    }
 </div>
 
 @if (Model.Count == 0)
@@ -50,7 +53,10 @@ else
                         <td>@company.ContactEmail</td>
                         <td><span class="badge @badgeClass">@company.MoaStatus</span></td>
                         <td class="text-end">
-                            <a asp-action="Edit" asp-route-id="@company.CompanyId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            @if (User.IsInRole("Coordinator"))
+                            {
+                                <a asp-action="Edit" asp-route-id="@company.CompanyId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            }
                         </td>
                     </tr>
                 }

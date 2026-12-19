@@ -1,90 +1,164 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Data;
+using OjtMonitoringSystem.Extensions;
+using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION: uses a hard-coded list instead of the database.
-// Only the Coordinator may manage companies (MS-004), so the role is declared here.
-// After Sync 1, replace the list with ApplicationDbContext.
-[Authorize(Roles = Roles.Coordinator)]
+// MS-004. Both roles may open the controller, but each action below
+// narrows it down: Create and Edit are Coordinator only.
+[Authorize(Roles = Roles.Coordinator + "," + Roles.Supervisor)]
 public class CompaniesController : Controller
 {
-    // Sample data. "static" keeps the list alive between page requests.
-    private static List<CompanyViewModel> _companies = new List<CompanyViewModel>
-    {
-        new CompanyViewModel { CompanyId = 1, Name = "Acme Software", ContactPerson = "Ana Cruz", ContactEmail = "ana@acme.com", MoaStatus = "Signed" },
-        new CompanyViewModel { CompanyId = 2, Name = "Bright Logistics", ContactPerson = "Ben Reyes", ContactEmail = "ben@bright.com", MoaStatus = "Pending" },
-        new CompanyViewModel { CompanyId = 3, Name = "Cebu Print Works", ContactPerson = "Cara Lim", ContactEmail = "cara@cpw.com", MoaStatus = "Expired" }
-    };
+    private readonly ApplicationDbContext _db;
 
-    // GET /Companies  -> show the list
-    public IActionResult Index()
+    public CompaniesController(ApplicationDbContext db)
     {
-        return View(_companies);
+        _db = db;
     }
 
-    // GET /Companies/Create  -> show an empty form
+    // GET /Companies
+    // Coordinator: all companies.
+    // Supervisor: only the companies where they have a placement.
+    public async Task<IActionResult> Index()
+    {
+        IQueryable<Company> query = _db.Companies;
+
+        if (User.IsInRole(Roles.Supervisor))
+        {
+            string userId = User.GetUserId() ?? "";
+            query = query.Where(c => c.Placements.Any(p => p.SupervisorId == userId));
+        }
+
+        List<CompanyViewModel> companies = await query
+            .OrderBy(c => c.Name)
+            .Select(c => new CompanyViewModel
+            {
+                CompanyId = c.CompanyId,
+                Name = c.Name,
+                Address = c.Address,
+                ContactPerson = c.ContactPerson,
+                ContactEmail = c.ContactEmail,
+                MoaStatus = c.MoaStatus
+            })
+            .ToListAsync();
+
+        return View(companies);
+    }
+
+    // GET /Companies/Create
+    [Authorize(Roles = Roles.Coordinator)]
     public IActionResult Create()
     {
         return View(new CompanyViewModel());
     }
 
-    // POST /Companies/Create  -> the form was submitted
+    // POST /Companies/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Create(CompanyViewModel model)
+    [Authorize(Roles = Roles.Coordinator)]
+    public async Task<IActionResult> Create(CompanyViewModel model)
     {
-        if (!ModelState.IsValid)
+        // Maximum number of companies (E-016)
+        int companyCount = await _db.Companies.CountAsync();
+        if (companyCount >= AppLimits.MaxCompanies)
         {
-            return View(model);   // show the form again with error messages
+            ModelState.AddModelError("", ErrorMessages.CompanyCapacityReached);
         }
 
-        // Give the new company the next free id
-        int nextId = 1;
-        if (_companies.Count > 0)
+        // Company names must be unique. Compare in lowercase because
+        // SQLite treats "Acme" and "acme" as different words.
+        if (!string.IsNullOrWhiteSpace(model.Name))
         {
-            nextId = _companies.Max(c => c.CompanyId) + 1;
+            string name = model.Name.Trim().ToLower();
+            bool nameTaken = await _db.Companies.AnyAsync(c => c.Name.ToLower() == name);
+
+            if (nameTaken)
+            {
+                ModelState.AddModelError("Name", "A company with this name already exists.");
+            }
         }
-        model.CompanyId = nextId;
 
-        _companies.Add(model);
-        return RedirectToAction("Index");
-    }
-
-    // GET /Companies/Edit/2  -> show the form filled in
-    public IActionResult Edit(int id)
-    {
-        CompanyViewModel? company = _companies.FirstOrDefault(c => c.CompanyId == id);
-        if (company == null)
-        {
-            return NotFound();
-        }
-        return View(company);
-    }
-
-    // POST /Companies/Edit/2  -> the form was submitted
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public IActionResult Edit(CompanyViewModel model)
-    {
         if (!ModelState.IsValid)
         {
             return View(model);
         }
 
-        CompanyViewModel? existing = _companies.FirstOrDefault(c => c.CompanyId == model.CompanyId);
-        if (existing == null)
+        Company company = new Company();
+        company.Name = model.Name.Trim();
+        company.Address = model.Address;
+        company.ContactPerson = model.ContactPerson;
+        company.ContactEmail = model.ContactEmail;
+        company.MoaStatus = model.MoaStatus;
+
+        _db.Companies.Add(company);
+        await _db.SaveChangesAsync();
+
+        return RedirectToAction("Index");
+    }
+
+    // GET /Companies/Edit/2
+    [Authorize(Roles = Roles.Coordinator)]
+    public async Task<IActionResult> Edit(int id)
+    {
+        Company? company = await _db.Companies.FindAsync(id);
+        if (company == null)
         {
             return NotFound();
         }
 
-        existing.Name = model.Name;
-        existing.Address = model.Address;
-        existing.ContactPerson = model.ContactPerson;
-        existing.ContactEmail = model.ContactEmail;
-        existing.MoaStatus = model.MoaStatus;
+        CompanyViewModel model = new CompanyViewModel();
+        model.CompanyId = company.CompanyId;
+        model.Name = company.Name;
+        model.Address = company.Address;
+        model.ContactPerson = company.ContactPerson;
+        model.ContactEmail = company.ContactEmail;
+        model.MoaStatus = company.MoaStatus;
+
+        return View(model);
+    }
+
+    // POST /Companies/Edit
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = Roles.Coordinator)]
+    public async Task<IActionResult> Edit(CompanyViewModel model)
+    {
+        Company? company = await _db.Companies.FindAsync(model.CompanyId);
+        if (company == null)
+        {
+            return NotFound();
+        }
+
+        // Unique name, ignoring this company itself
+        if (!string.IsNullOrWhiteSpace(model.Name))
+        {
+            string name = model.Name.Trim().ToLower();
+            bool nameTaken = await _db.Companies
+                .AnyAsync(c => c.Name.ToLower() == name && c.CompanyId != model.CompanyId);
+
+            if (nameTaken)
+            {
+                ModelState.AddModelError("Name", "A company with this name already exists.");
+            }
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        company.Name = model.Name.Trim();
+        company.Address = model.Address;
+        company.ContactPerson = model.ContactPerson;
+        company.ContactEmail = model.ContactEmail;
+        company.MoaStatus = model.MoaStatus;
+
+        await _db.SaveChangesAsync();
 
         return RedirectToAction("Index");
     }

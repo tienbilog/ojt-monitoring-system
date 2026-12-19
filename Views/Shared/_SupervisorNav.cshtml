@@ -8,7 +8,14 @@
         <a class="nav-link @Active("Dashboard")" asp-controller="Dashboard" asp-action="Supervisor">Dashboard</a>
     </li>
     @* ---- Add your own links below, one <li> each. Do not edit other members' lines. ---- *@
-    @* Member B: Company, Weekly reports *@
+
+    <li class="nav-item">
+        <a class="nav-link @Active("Companies")" asp-controller="Companies" asp-action="Index">Company</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @Active("WeeklyReports")" asp-controller="WeeklyReports" asp-action="Reviews">Weekly reports</a>
+    </li>
+
     @* Member C: Review time logs *@
     @* Member D: Students progress, Evaluations *@
     @* (Member A: Evaluations if you take MS-009) *@

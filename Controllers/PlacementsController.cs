@@ -1,129 +1,121 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Data;
+using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// TEMPORARY VERSION: uses hard-coded lists instead of the database.
-// Only the Coordinator creates, edits and cancels placements (MS-003).
-// After Sync 1, replace the static lists with ApplicationDbContext.
+// MS-003. Only the Coordinator creates, edits and cancels placements.
 [Authorize(Roles = Roles.Coordinator)]
 public class PlacementsController : Controller
 {
-    // ---------- Sample data ----------
-    // key = id, value = name
-    private static Dictionary<string, string> _students = new Dictionary<string, string>
+    private readonly ApplicationDbContext _db;
+    private readonly UserManager<ApplicationUser> _userManager;
+
+    public PlacementsController(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
     {
-        { "s1", "Maria Santos" },
-        { "s2", "Juan Dela Cruz" },
-        { "s3", "Ana Reyes" }
-    };
+        _db = db;
+        _userManager = userManager;
+    }
 
-    private static Dictionary<string, string> _supervisors = new Dictionary<string, string>
+    // GET /Placements
+    public async Task<IActionResult> Index()
     {
-        { "sup1", "Mr. Lopez" },
-        { "sup2", "Ms. Garcia" }
-    };
-
-    private static Dictionary<int, string> _companies = new Dictionary<int, string>
-    {
-        { 1, "Acme Software" },
-        { 2, "Bright Logistics" },
-        { 3, "Cebu Print Works" }
-    };
-
-    private static List<PlacementViewModel> _placements = new List<PlacementViewModel>
-    {
-        new PlacementViewModel
-        {
-            PlacementId = 1, StudentId = "s1", SupervisorId = "sup1", CompanyId = 1,
-            StartDate = new DateTime(2026, 9, 1), EndDate = new DateTime(2026, 12, 15),
-            RequiredHours = 300, Status = PlacementStatus.Active
-        },
-        new PlacementViewModel
-        {
-            PlacementId = 2, StudentId = "s2", SupervisorId = "sup2", CompanyId = 2,
-            StartDate = new DateTime(2026, 3, 1), EndDate = new DateTime(2026, 6, 15),
-            RequiredHours = 300, Status = PlacementStatus.Completed
-        }
-    };
-
-    // ---------- Pages ----------
-
-    // GET /Placements  -> show the list
-    public IActionResult Index()
-    {
-        List<PlacementListItemViewModel> rows = new List<PlacementListItemViewModel>();
-
-        foreach (PlacementViewModel p in _placements)
-        {
-            PlacementListItemViewModel row = new PlacementListItemViewModel();
-            row.PlacementId = p.PlacementId;
-            row.StudentName = _students[p.StudentId];
-            row.SupervisorName = _supervisors[p.SupervisorId];
-            row.CompanyName = _companies[p.CompanyId];
-            row.StartDate = p.StartDate;
-            row.EndDate = p.EndDate;
-            row.RequiredHours = p.RequiredHours;
-            row.Status = p.Status;
-            rows.Add(row);
-        }
+        List<PlacementListItemViewModel> rows = await _db.Placements
+            .OrderByDescending(p => p.StartDate)
+            .Select(p => new PlacementListItemViewModel
+            {
+                PlacementId = p.PlacementId,
+                StudentName = p.Student.FullName,
+                SupervisorName = p.Supervisor.FullName,
+                CompanyName = p.Company.Name,
+                StartDate = p.StartDate,
+                EndDate = p.EndDate,
+                RequiredHours = p.RequiredHours,
+                Status = p.Status
+            })
+            .ToListAsync();
 
         return View(rows);
     }
 
-    // GET /Placements/Create  -> empty form
-    public IActionResult Create()
+    // GET /Placements/Create
+    public async Task<IActionResult> Create()
     {
         PlacementViewModel model = new PlacementViewModel();
-        FillDropdowns(model, true);
+        await FillDropdownsAsync(model, true);
         return View(model);
     }
 
-    // POST /Placements/Create  -> form submitted
+    // POST /Placements/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Create(PlacementViewModel model)
+    public async Task<IActionResult> Create(PlacementViewModel model)
     {
-        // The end date rule has no attribute, so we check it ourselves
         if (!model.IsEndDateValid())
         {
             ModelState.AddModelError("EndDate", "End date must be after the start date.");
         }
 
-        // One Active placement per student (E-008).
-        // TODO: use the exact E-008 text from ErrorMessages.
-        bool hasActive = _placements.Any(p => p.StudentId == model.StudentId
-                                              && p.Status == PlacementStatus.Active);
-        if (hasActive)
+        // Make sure the posted ids are real students, supervisors and companies
+        await CheckPeopleAndCompanyAsync(model, true);
+
+        // One Active placement per student (E-008)
+        if (!string.IsNullOrEmpty(model.StudentId))
         {
-            ModelState.AddModelError("StudentId", "This student already has an active placement.");
+            bool hasActive = await _db.Placements
+                .AnyAsync(p => p.StudentId == model.StudentId && p.Status == PlacementStatus.Active);
+
+            if (hasActive)
+            {
+                ModelState.AddModelError("StudentId", ErrorMessages.StudentAlreadyHasActivePlacement);
+            }
         }
 
         if (!ModelState.IsValid)
         {
-            FillDropdowns(model, true);   // the dropdowns are empty after a post, so refill them
+            await FillDropdownsAsync(model, true);   // lists are empty after a post, refill them
             return View(model);
         }
 
-        int nextId = 1;
-        if (_placements.Count > 0)
-        {
-            nextId = _placements.Max(p => p.PlacementId) + 1;
-        }
-        model.PlacementId = nextId;
-        model.Status = PlacementStatus.Active;   // set on the server, never from the form
+        Placement placement = new Placement();
+        placement.StudentId = model.StudentId;
+        placement.SupervisorId = model.SupervisorId;
+        placement.CompanyId = model.CompanyId;
+        placement.StartDate = model.StartDate.Date;
+        placement.EndDate = model.EndDate.Date;
+        placement.RequiredHours = model.RequiredHours;
+        placement.Status = PlacementStatus.Active;   // set on the server, never from the form
 
-        _placements.Add(model);
+        try
+        {
+            _db.Placements.Add(placement);
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // The database's own "one Active placement per student" rule caught
+            // a case where two coordinators saved at the same moment.
+            ModelState.AddModelError("StudentId", ErrorMessages.StudentAlreadyHasActivePlacement);
+            await FillDropdownsAsync(model, true);
+            return View(model);
+        }
+
         return RedirectToAction("Index");
     }
 
-    // GET /Placements/Edit/1  -> form filled in
-    public IActionResult Edit(int id)
+    // GET /Placements/Edit/1
+    public async Task<IActionResult> Edit(int id)
     {
-        PlacementViewModel? placement = _placements.FirstOrDefault(p => p.PlacementId == id);
+        Placement? placement = await _db.Placements
+            .Include(p => p.Student)
+            .FirstOrDefaultAsync(p => p.PlacementId == id);
+
         if (placement == null)
         {
             return NotFound();
@@ -135,59 +127,75 @@ public class PlacementsController : Controller
             return RedirectToAction("Index");
         }
 
-        FillDropdowns(placement, false);
-        ViewBag.StudentName = _students[placement.StudentId];
-        return View(placement);
+        PlacementViewModel model = new PlacementViewModel();
+        model.PlacementId = placement.PlacementId;
+        model.StudentId = placement.StudentId;
+        model.SupervisorId = placement.SupervisorId;
+        model.CompanyId = placement.CompanyId;
+        model.StartDate = placement.StartDate;
+        model.EndDate = placement.EndDate;
+        model.RequiredHours = placement.RequiredHours;
+        model.Status = placement.Status;
+
+        await FillDropdownsAsync(model, false);
+        ViewBag.StudentName = placement.Student.FullName;
+        return View(model);
     }
 
-    // POST /Placements/Edit  -> form submitted
+    // POST /Placements/Edit
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Edit(PlacementViewModel model)
+    public async Task<IActionResult> Edit(PlacementViewModel model)
     {
-        PlacementViewModel? existing = _placements.FirstOrDefault(p => p.PlacementId == model.PlacementId);
-        if (existing == null)
+        Placement? placement = await _db.Placements
+            .Include(p => p.Student)
+            .FirstOrDefaultAsync(p => p.PlacementId == model.PlacementId);
+
+        if (placement == null)
         {
             return NotFound();
         }
 
-        if (existing.Status != PlacementStatus.Active)
+        if (placement.Status != PlacementStatus.Active)
         {
             return RedirectToAction("Index");
         }
+
+        // The student cannot be changed here, so ignore the posted StudentId
+        ModelState.Remove("StudentId");
 
         if (!model.IsEndDateValid())
         {
             ModelState.AddModelError("EndDate", "End date must be after the start date.");
         }
 
-        // The student cannot be changed here, so we do not use the posted StudentId.
-        // Remove its validation error, since the field is not in the Edit form.
-        ModelState.Remove("StudentId");
+        await CheckPeopleAndCompanyAsync(model, false);
 
         if (!ModelState.IsValid)
         {
-            model.StudentId = existing.StudentId;
-            FillDropdowns(model, false);
-            ViewBag.StudentName = _students[existing.StudentId];
+            model.StudentId = placement.StudentId;
+            await FillDropdownsAsync(model, false);
+            ViewBag.StudentName = placement.Student.FullName;
             return View(model);
         }
 
-        existing.SupervisorId = model.SupervisorId;
-        existing.CompanyId = model.CompanyId;
-        existing.StartDate = model.StartDate;
-        existing.EndDate = model.EndDate;
-        existing.RequiredHours = model.RequiredHours;
+        placement.SupervisorId = model.SupervisorId;
+        placement.CompanyId = model.CompanyId;
+        placement.StartDate = model.StartDate.Date;
+        placement.EndDate = model.EndDate.Date;
+        placement.RequiredHours = model.RequiredHours;
+
+        await _db.SaveChangesAsync();
 
         return RedirectToAction("Index");
     }
 
-    // POST /Placements/Cancel/1  -> cancel an Active placement
+    // POST /Placements/Cancel/1
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Cancel(int id)
+    public async Task<IActionResult> Cancel(int id)
     {
-        PlacementViewModel? placement = _placements.FirstOrDefault(p => p.PlacementId == id);
+        Placement? placement = await _db.Placements.FindAsync(id);
         if (placement == null)
         {
             return NotFound();
@@ -196,48 +204,119 @@ public class PlacementsController : Controller
         if (placement.Status == PlacementStatus.Active)
         {
             placement.Status = PlacementStatus.Cancelled;
+            await _db.SaveChangesAsync();
         }
 
         return RedirectToAction("Index");
     }
 
-    // ---------- Helper ----------
+    // =====================================================
+    // Helpers
+    // =====================================================
 
-    // Fills the three dropdown lists.
-    // onlyFreeStudents = true  -> hide students who already have an Active placement
-    private void FillDropdowns(PlacementViewModel model, bool onlyFreeStudents)
+    // true if the id belongs to an active user with this role
+    private async Task<bool> UserHasRoleAsync(string userId, string role)
     {
-        model.Students = new List<SelectListItem>();
-        foreach (var student in _students)
+        ApplicationUser? user = await _userManager.FindByIdAsync(userId);
+
+        if (user == null || !user.IsActive)
         {
-            bool hasActive = _placements.Any(p => p.StudentId == student.Key
-                                                  && p.Status == PlacementStatus.Active);
-            if (onlyFreeStudents && hasActive)
+            return false;
+        }
+
+        return await _userManager.IsInRoleAsync(user, role);
+    }
+
+    // Never trust ids from a form: check they really exist.
+    private async Task CheckPeopleAndCompanyAsync(PlacementViewModel model, bool checkStudent)
+    {
+        if (checkStudent && !string.IsNullOrEmpty(model.StudentId))
+        {
+            if (!await UserHasRoleAsync(model.StudentId, Roles.Student))
             {
-                continue;   // skip this student
+                ModelState.AddModelError("StudentId", "Please select a valid student.");
+            }
+        }
+
+        if (!string.IsNullOrEmpty(model.SupervisorId))
+        {
+            if (!await UserHasRoleAsync(model.SupervisorId, Roles.Supervisor))
+            {
+                ModelState.AddModelError("SupervisorId", "Please select a valid supervisor.");
+            }
+        }
+
+        if (model.CompanyId > 0)
+        {
+            bool companyExists = await _db.Companies.AnyAsync(c => c.CompanyId == model.CompanyId);
+            if (!companyExists)
+            {
+                ModelState.AddModelError("CompanyId", "Please select a valid company.");
+            }
+        }
+    }
+
+    // Fills the three dropdown lists from the database.
+    // onlyFreeStudents = true -> hide students who already have an Active placement
+    private async Task FillDropdownsAsync(PlacementViewModel model, bool onlyFreeStudents)
+    {
+        // ids of students that already have an Active placement
+        List<string> busyStudentIds = await _db.Placements
+            .Where(p => p.Status == PlacementStatus.Active)
+            .Select(p => p.StudentId)
+            .ToListAsync();
+
+        model.Students = new List<SelectListItem>();
+        IList<ApplicationUser> students = await _userManager.GetUsersInRoleAsync(Roles.Student);
+
+        foreach (ApplicationUser student in students.OrderBy(s => s.FullName))
+        {
+            if (!student.IsActive)
+            {
+                continue;
+            }
+
+            if (onlyFreeStudents && busyStudentIds.Contains(student.Id))
+            {
+                continue;
+            }
+
+            string text = student.FullName;
+            if (!string.IsNullOrEmpty(student.StudentNumber))
+            {
+                text = text + " (" + student.StudentNumber + ")";
             }
 
             SelectListItem item = new SelectListItem();
-            item.Value = student.Key;
-            item.Text = student.Value;
+            item.Value = student.Id;
+            item.Text = text;
             model.Students.Add(item);
         }
 
         model.Supervisors = new List<SelectListItem>();
-        foreach (var supervisor in _supervisors)
+        IList<ApplicationUser> supervisors = await _userManager.GetUsersInRoleAsync(Roles.Supervisor);
+
+        foreach (ApplicationUser supervisor in supervisors.OrderBy(s => s.FullName))
         {
+            if (!supervisor.IsActive)
+            {
+                continue;
+            }
+
             SelectListItem item = new SelectListItem();
-            item.Value = supervisor.Key;
-            item.Text = supervisor.Value;
+            item.Value = supervisor.Id;
+            item.Text = supervisor.FullName;
             model.Supervisors.Add(item);
         }
 
         model.Companies = new List<SelectListItem>();
-        foreach (var company in _companies)
+        List<Company> companies = await _db.Companies.OrderBy(c => c.Name).ToListAsync();
+
+        foreach (Company company in companies)
         {
             SelectListItem item = new SelectListItem();
-            item.Value = company.Key.ToString();
-            item.Text = company.Value;
+            item.Value = company.CompanyId.ToString();
+            item.Text = company.Name;
             model.Companies.Add(item);
         }
     }
