@@ -6,6 +6,7 @@ namespace OjtMonitoringSystem.Models;
 
 public class TimeLog
 {
+    [Key]
     public int LogId { get; set; }
     public int PlacementId { get; set; }
 
