@@ -1,0 +1,50 @@
+@model OjtMonitoringSystem.ViewModels.TimeLogTableViewModel
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th class="text-end">Break</th>
+                <th class="text-end">Hours</th>
+                <th>Tasks done</th>
+                <th>Status</th>
+                <th>Supervisor remarks</th>
+                @if (Model.AllowEdit)
+                {
+                    <th></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var log in Model.Items)
+        {
+            <tr>
+                <td class="text-nowrap">@log.LogDate.ToString("MMM d, yyyy")</td>
+                <td class="text-nowrap">@log.TimeRange</td>
+                <td class="text-end">@log.BreakMinutes min</td>
+                <td class="text-end">@log.Hours.ToString("0.00")</td>
+                <td class="text-break" style="max-width: 22rem;">@log.TasksDone</td>
+                <td><partial name="_StatusBadge" model="log.Status" /></td>
+                <td class="text-break" style="max-width: 16rem;">@log.SupervisorRemarks</td>
+                @if (Model.AllowEdit)
+                {
+                    <td class="text-end">
+                        @if (log.CanEdit)
+                        {
+                            <a asp-action="Edit" asp-route-id="@log.LogId" class="btn btn-sm btn-outline-primary">Edit</a>
+                        }
+                    </td>
+                }
+            </tr>
+        }
+        @if (!Model.Items.Any())
+        {
+            <tr>
+                <td colspan="@(Model.AllowEdit ? 8 : 7)" class="text-center text-muted py-4">No time logs yet.</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

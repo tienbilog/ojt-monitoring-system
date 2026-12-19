@@ -9,7 +9,15 @@
     </li>
     @* ---- Add your own links below, one <li> each. Do not edit other members' lines. ---- *@
     @* Member B: Company, Weekly reports *@
-    @* Member C: Review time logs *@
+--- Views/Shared/_StudentNav.cshtml ---
+    <li class="nav-item">
+        <a class="nav-link @Active("TimeLogs")" asp-controller="TimeLogs" asp-action="Index">My time logs</a>
+    </li>
+ 
+--- Views/Shared/_SupervisorNav.cshtml ---
+    <li class="nav-item">
+        <a class="nav-link @Active("TimeLogs")" asp-controller="TimeLogs" asp-action="Review">Review time logs</a>
+    </li>
     @* Member D: Students progress, Evaluations *@
     @* (Member A: Evaluations if you take MS-009) *@
 </ul>
