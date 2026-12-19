@@ -1,0 +1,65 @@
+@model OjtMonitoringSystem.ViewModels.PlacementViewModel
+
+@{
+    ViewData["Title"] = "Add placement";
+}
+
+<h1 class="h3 mb-3">Add placement</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="StudentId" class="form-label"></label>
+                <select asp-for="StudentId" asp-items="Model.Students" class="form-select">
+                    <option value="">-- Select a student --</option>
+                </select>
+                <span asp-validation-for="StudentId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="SupervisorId" class="form-label"></label>
+                <select asp-for="SupervisorId" asp-items="Model.Supervisors" class="form-select">
+                    <option value="">-- Select a supervisor --</option>
+                </select>
+                <span asp-validation-for="SupervisorId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="CompanyId" class="form-label"></label>
+                <select asp-for="CompanyId" asp-items="Model.Companies" class="form-select">
+                    <option value="0">-- Select a company --</option>
+                </select>
+                <span asp-validation-for="CompanyId" class="text-danger"></span>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="StartDate" class="form-label"></label>
+                    <input asp-for="StartDate" class="form-control" />
+                    <span asp-validation-for="StartDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="EndDate" class="form-label"></label>
+                    <input asp-for="EndDate" class="form-control" />
+                    <span asp-validation-for="EndDate" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="RequiredHours" class="form-label"></label>
+                <input asp-for="RequiredHours" class="form-control" />
+                <span asp-validation-for="RequiredHours" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save placement</button>
+            <a asp-action="Index" class="btn btn-link">Cancel</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

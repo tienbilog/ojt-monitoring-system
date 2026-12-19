@@ -1,0 +1,53 @@
+@model List<OjtMonitoringSystem.ViewModels.WeeklyReportListItemViewModel>
+
+@{
+    ViewData["Title"] = "All weekly reports";
+}
+
+<h1 class="h3 mb-3">All weekly reports</h1>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No reports have been submitted yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Company</th>
+                    <th>Week starting</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model)
+                {
+                    <tr>
+                        <td>@row.StudentName</td>
+                        <td>@row.CompanyName</td>
+                        <td>@row.WeekStartDate.ToString("MMM d, yyyy")</td>
+                        <td>@row.SubmittedAt.ToString("MMM d, yyyy")</td>
+                        <td>
+                            @if (row.IsReviewed)
+                            {
+                                <span class="badge bg-success">Reviewed</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Not reviewed</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@row.ReportId" class="btn btn-sm btn-outline-secondary">View</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

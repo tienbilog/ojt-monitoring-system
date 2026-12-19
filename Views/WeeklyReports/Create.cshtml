@@ -1,0 +1,41 @@
+@model OjtMonitoringSystem.ViewModels.WeeklyReportViewModel
+
+@{
+    ViewData["Title"] = "Submit weekly report";
+}
+
+<h1 class="h3 mb-3">Submit weekly report</h1>
+
+<div class="row">
+    <div class="col-md-8">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="WeekStartDate" class="form-label"></label>
+                <input asp-for="WeekStartDate" class="form-control" />
+                <div class="form-text">Pick the Monday of the week you are reporting on.</div>
+                <span asp-validation-for="WeekStartDate" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Summary" class="form-label"></label>
+                <textarea asp-for="Summary" class="form-control" rows="5"></textarea>
+                <span asp-validation-for="Summary" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="LearningsAndChallenges" class="form-label"></label>
+                <textarea asp-for="LearningsAndChallenges" class="form-control" rows="4"></textarea>
+                <span asp-validation-for="LearningsAndChallenges" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Submit report</button>
+            <a asp-action="Index" class="btn btn-link">Cancel</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

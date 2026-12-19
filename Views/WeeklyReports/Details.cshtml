@@ -1,0 +1,29 @@
+@model OjtMonitoringSystem.ViewModels.WeeklyReportViewModel
+
+@{
+    ViewData["Title"] = "Weekly report";
+}
+
+<h1 class="h3 mb-3">Weekly report</h1>
+
+<dl class="row">
+    <dt class="col-sm-3">Student</dt>
+    <dd class="col-sm-9">@ViewBag.StudentName</dd>
+
+    <dt class="col-sm-3">Week starting</dt>
+    <dd class="col-sm-9">@Model.WeekStartDate.ToString("MMM d, yyyy")</dd>
+
+    <dt class="col-sm-3">Submitted</dt>
+    <dd class="col-sm-9">@(Model.SubmittedAt?.ToString("MMM d, yyyy h:mm tt"))</dd>
+
+    <dt class="col-sm-3">Summary</dt>
+    <dd class="col-sm-9">@Model.Summary</dd>
+
+    <dt class="col-sm-3">Learnings and challenges</dt>
+    <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(Model.LearningsAndChallenges) ? "None provided" : Model.LearningsAndChallenges)</dd>
+
+    <dt class="col-sm-3">Supervisor comment</dt>
+    <dd class="col-sm-9">@(Model.IsLocked() ? Model.SupervisorComment : "Not reviewed yet")</dd>
+</dl>
+
+<a asp-action="All" class="btn btn-link ps-0">Back to list</a>

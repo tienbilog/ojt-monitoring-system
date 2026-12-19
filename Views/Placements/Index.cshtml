@@ -1,0 +1,71 @@
+@model List<OjtMonitoringSystem.ViewModels.PlacementListItemViewModel>
+
+@{
+    ViewData["Title"] = "Placements";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Placements</h1>
+    <a asp-action="Create" class="btn btn-primary">Add placement</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No placements yet. Add the first one.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Supervisor</th>
+                    <th>Company</th>
+                    <th>Start</th>
+                    <th>End</th>
+                    <th>Required hours</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var placement in Model)
+                {
+                    // Pick a badge color based on the status
+                    string badgeClass = "bg-secondary";
+                    if (placement.Status == "Active")
+                    {
+                        badgeClass = "bg-success";
+                    }
+                    else if (placement.Status == "Completed")
+                    {
+                        badgeClass = "bg-primary";
+                    }
+
+                    <tr>
+                        <td>@placement.StudentName</td>
+                        <td>@placement.SupervisorName</td>
+                        <td>@placement.CompanyName</td>
+                        <td>@placement.StartDate.ToString("MMM d, yyyy")</td>
+                        <td>@placement.EndDate.ToString("MMM d, yyyy")</td>
+                        <td>@placement.RequiredHours</td>
+                        <td><span class="badge @badgeClass">@placement.Status</span></td>
+                        <td class="text-end">
+                            @* Edit and Cancel only make sense for Active placements *@
+                            @if (placement.Status == "Active")
+                            {
+                                <a asp-action="Edit" asp-route-id="@placement.PlacementId" class="btn btn-sm btn-outline-secondary">Edit</a>
+
+                                <form asp-action="Cancel" asp-route-id="@placement.PlacementId" method="post" class="d-inline"
+                                      onsubmit="return confirm('Cancel this placement?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

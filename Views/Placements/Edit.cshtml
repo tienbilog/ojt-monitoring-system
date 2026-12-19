@@ -1,0 +1,62 @@
+@model OjtMonitoringSystem.ViewModels.PlacementViewModel
+
+@{
+    ViewData["Title"] = "Edit placement";
+}
+
+<h1 class="h3 mb-3">Edit placement</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Edit" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            @* The id is needed to know which placement to save *@
+            <input type="hidden" asp-for="PlacementId" />
+
+            @* The student cannot be changed, so we only show the name *@
+            <div class="mb-3">
+                <label class="form-label">Student</label>
+                <input class="form-control" value="@ViewBag.StudentName" disabled />
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="SupervisorId" class="form-label"></label>
+                <select asp-for="SupervisorId" asp-items="Model.Supervisors" class="form-select"></select>
+                <span asp-validation-for="SupervisorId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="CompanyId" class="form-label"></label>
+                <select asp-for="CompanyId" asp-items="Model.Companies" class="form-select"></select>
+                <span asp-validation-for="CompanyId" class="text-danger"></span>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="StartDate" class="form-label"></label>
+                    <input asp-for="StartDate" class="form-control" />
+                    <span asp-validation-for="StartDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="EndDate" class="form-label"></label>
+                    <input asp-for="EndDate" class="form-control" />
+                    <span asp-validation-for="EndDate" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="RequiredHours" class="form-label"></label>
+                <input asp-for="RequiredHours" class="form-control" />
+                <span asp-validation-for="RequiredHours" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a asp-action="Index" class="btn btn-link">Cancel</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
