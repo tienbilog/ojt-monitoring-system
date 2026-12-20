@@ -28,26 +28,31 @@ public class CompaniesController : Controller
     {
         IQueryable<Company> query = _db.Companies;
 
-        if (User.IsInRole(Roles.Supervisor))
+    if (User.IsInRole(Roles.Supervisor))
+    {
+        string userId = User.GetUserId() ?? "";
+        query = query.Where(c => c.Placements.Any(p => p.SupervisorId == userId));
+    }
+
+    List<CompanyListItem> items = await query
+        .OrderBy(c => c.Name)
+        .Select(c => new CompanyListItem
         {
-            string userId = User.GetUserId() ?? "";
-            query = query.Where(c => c.Placements.Any(p => p.SupervisorId == userId));
-        }
+            CompanyId = c.CompanyId,
+            Name = c.Name,
+            Address = c.Address,
+            ContactPerson = c.ContactPerson,
+            ContactEmail = c.ContactEmail,
+            MoaStatus = c.MoaStatus,
+            ActiveInterns = c.Placements.Count(p => p.Status == PlacementStatus.Active)
+        })
+        .ToListAsync();
 
-        List<CompanyViewModel> companies = await query
-            .OrderBy(c => c.Name)
-            .Select(c => new CompanyViewModel
-            {
-                CompanyId = c.CompanyId,
-                Name = c.Name,
-                Address = c.Address,
-                ContactPerson = c.ContactPerson,
-                ContactEmail = c.ContactEmail,
-                MoaStatus = c.MoaStatus
-            })
-            .ToListAsync();
+    CompaniesIndexViewModel model = new CompaniesIndexViewModel();
+    model.Items = items;
+    model.MaxCompanies = AppLimits.MaxCompanies;
 
-        return View(companies);
+        return View(model);
     }
 
     // GET /Companies/Create
