@@ -3,7 +3,10 @@ namespace OjtMonitoringSystem.Services.Contracts;
 public record HoursSummaryRow(
     int PlacementId,
     string StudentName,
+    int CompanyId,
     string CompanyName,
+    DateTime StartDate,
+    DateTime EndDate,
     decimal RequiredHours,
     decimal ApprovedHours,
     decimal RemainingHours,
@@ -11,8 +14,8 @@ public record HoursSummaryRow(
     string Status,
     bool IsBehindSchedule);
 
-// Owner: Member D. The dashboard and the CSV export both use this, so their figures match (MS-011).
 public interface IHoursSummaryQuery
 {
     Task<List<HoursSummaryRow>> GetRowsAsync(int? companyId = null, string? status = null, string? search = null);
+    Task<Dictionary<int, string>> GetCompaniesAsync();
 }

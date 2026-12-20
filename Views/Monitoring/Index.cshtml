@@ -1,0 +1,91 @@
+@model OjtMonitoringSystem.ViewModels.MonitoringViewModel
+
+@{
+    ViewData["Title"] = "Monitoring";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Student hours monitoring</h1>
+
+    @* Download the CSV with the same filters that are on screen *@
+    <a asp-action="Export"
+       asp-route-companyId="@Model.CompanyId"
+       asp-route-status="@Model.Status"
+       asp-route-search="@Model.Search"
+       class="btn btn-outline-secondary">Export CSV</a>
+</div>
+
+@* Filters. method="get" puts the choices in the address bar. *@
+<form asp-action="Index" method="get" class="row g-2 mb-4">
+    <div class="col-md-3">
+        <select asp-for="CompanyId" asp-items="Model.Companies" class="form-select">
+            <option value="">All companies</option>
+        </select>
+    </div>
+
+    <div class="col-md-3">
+        <select asp-for="Status" class="form-select">
+            <option value="">All statuses</option>
+            <option value="Active">Active</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+        </select>
+    </div>
+
+    <div class="col-md-4">
+        <input asp-for="Search" class="form-control" placeholder="Search student name" />
+    </div>
+
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a asp-action="Index" class="btn btn-link">Clear</a>
+    </div>
+</form>
+
+@if (Model.Rows.Count == 0)
+{
+    <p class="text-muted">No students match these filters.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Company</th>
+                    <th>Approved</th>
+                    <th>Required</th>
+                    <th>Remaining</th>
+                    <th>Progress</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td>@row.StudentName</td>
+                        <td>@row.CompanyName</td>
+                        <td>@row.ApprovedHours.ToString("0.0")</td>
+                        <td>@row.RequiredHours.ToString("0.0")</td>
+                        <td>@row.RemainingHours.ToString("0.0")</td>
+                        <td>@row.PercentComplete.ToString("0.#")%</td>
+                        <td>
+                            @row.Status
+                            @if (row.IsBehindSchedule)
+                            {
+                                <span class="badge bg-danger ms-1">Behind schedule</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            @* Member C builds this page (agreed route) *@
+                            <a href="/TimeLogs/Student/@row.PlacementId" class="btn btn-sm btn-outline-secondary">View logs</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
