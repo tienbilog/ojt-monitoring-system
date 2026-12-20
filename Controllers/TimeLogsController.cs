@@ -6,6 +6,7 @@ using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Extensions;
 using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.Services;
+using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
@@ -18,10 +19,12 @@ namespace OjtMonitoringSystem.Controllers;
 public class TimeLogsController : Controller
 {
     private readonly ApplicationDbContext _db;
+    private readonly IProgressService _progress;      // Member D's service
 
-    public TimeLogsController(ApplicationDbContext db)
+    public TimeLogsController(ApplicationDbContext db, IProgressService progress)
     {
         _db = db;
+        _progress = progress;
     }
 
     // =====================================================================
@@ -279,9 +282,14 @@ public class TimeLogsController : Controller
         log.ReviewedAt = DateTime.Now;
         await _db.SaveChangesAsync();
 
-        await AfterApprovalAsync(placement.PlacementId);
+        // MS-007: the approval may bring the student to the required hours. D's service then marks the
+        // placement Completed (TS-16), which is what unlocks the supervisor's evaluation (US-009).
+        await _progress.RefreshCompletionAsync(placement.PlacementId);
+        await _db.Entry(placement).ReloadAsync();
 
-        TempData["Success"] = "Log approved.";
+        TempData["Success"] = placement.Status == PlacementStatus.Completed
+            ? "Log approved. This student has now completed the required hours."
+            : "Log approved.";
         return RedirectToAction(nameof(Review));
     }
 
@@ -401,10 +409,6 @@ public class TimeLogsController : Controller
         model.Status = log?.Status;
         model.SupervisorRemarks = log?.SupervisorRemarks;
     }
-
-    // MS-007: after an approval, the placement may now have enough approved hours to be Completed.
-    // TODO (Member D): call D's progress service here to refresh completion once it exists.
-    private Task AfterApprovalAsync(int placementId) => Task.CompletedTask;
 
     private static TimeLogListItem ToItem(TimeLog l) => new()
     {
