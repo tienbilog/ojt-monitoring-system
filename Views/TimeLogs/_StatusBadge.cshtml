@@ -1,0 +1,9 @@
+@model string
+@using OjtMonitoringSystem.Constants
+@{
+    var css = "text-bg-secondary";
+    if (Model == LogStatus.Pending) { css = "text-bg-warning"; }
+    else if (Model == LogStatus.Approved) { css = "text-bg-success"; }
+    else if (Model == LogStatus.Rejected) { css = "text-bg-danger"; }
+}
+<span class="badge @css">@Model</span>
