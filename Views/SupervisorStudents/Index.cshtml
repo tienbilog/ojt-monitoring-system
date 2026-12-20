@@ -6,6 +6,11 @@
 
 <h1 class="h3 mb-3">My students</h1>
 
+@if (TempData["Success"] is string successMessage)
+{
+    <div class="alert alert-success" role="alert">@successMessage</div>
+}
+
 @if (Model.Count == 0)
 {
     <p class="text-muted">No students are assigned to you yet.</p>

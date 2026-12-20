@@ -1,0 +1,82 @@
+@model OjtMonitoringSystem.ViewModels.EvaluationViewModel
+
+@{
+    ViewData["Title"] = "Evaluate student";
+
+    // One entry per rating criterion: field name (must match the view model), label, current value
+    var criteria = new (string Name, string Label, int Value)[]
+    {
+        (nameof(Model.Punctuality), "Punctuality", Model.Punctuality),
+        (nameof(Model.WorkQuality), "Work quality", Model.WorkQuality),
+        (nameof(Model.Initiative), "Initiative", Model.Initiative),
+        (nameof(Model.Teamwork), "Teamwork", Model.Teamwork),
+        (nameof(Model.Professionalism), "Professionalism", Model.Professionalism)
+    };
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">End-of-OJT evaluation</h1>
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="text-muted small">Student</div>
+                <div class="fw-semibold">@Model.StudentName</div>
+                <div class="text-muted small mt-2">Company</div>
+                <div class="fw-semibold">@Model.CompanyName</div>
+            </div>
+        </div>
+
+        <form asp-action="Create" method="post">
+            <input type="hidden" asp-for="PlacementId" />
+
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <p class="text-muted">
+                Rate each criterion from 1 (lowest) to 5 (highest).
+                The average score is computed automatically when you save.
+            </p>
+
+            @foreach (var c in criteria)
+            {
+                <fieldset class="mb-3">
+                    <legend class="form-label fs-6 mb-1">@c.Label</legend>
+                    <div class="d-flex gap-3">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input"
+                                       type="radio"
+                                       name="@c.Name"
+                                       id="@(c.Name)_@i"
+                                       value="@i"
+                                       checked="@(c.Value == i)" />
+                                <label class="form-check-label" for="@(c.Name)_@i">@i</label>
+                            </div>
+                        }
+                    </div>
+                    @if (ViewData.ModelState.TryGetValue(c.Name, out var fieldState) && fieldState.Errors.Count > 0)
+                    {
+                        <span class="text-danger small">@fieldState.Errors[0].ErrorMessage</span>
+                    }
+                </fieldset>
+            }
+
+            <div class="mb-3">
+                <label asp-for="Comments" class="form-label">Comments (optional)</label>
+                <textarea asp-for="Comments" class="form-control" rows="4" maxlength="500"></textarea>
+                <div class="form-text">Maximum 500 characters.</div>
+                <span asp-validation-for="Comments" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Submit evaluation</button>
+                <a asp-controller="SupervisorStudents" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -53,6 +53,8 @@ public class EvaluationsController : Controller
         _db.Evaluations.Add(eval);
         await _db.SaveChangesAsync();
 
+        TempData["Success"] = $"Evaluation saved. Average score: {eval.AverageScore:0.00}";
+        
         return RedirectToAction("Index", "SupervisorStudents");
     }
 
