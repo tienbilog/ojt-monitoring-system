@@ -18,6 +18,8 @@ public class HoursSummaryRowViewModel
     public decimal RemainingHours { get; set; }
     public decimal PercentComplete { get; set; }
     public bool IsBehindSchedule { get; set; }
+
+    public bool HasEvaluation { get; set; }
 }
 
 // Student dashboard: approved, remaining, percent, progress bar (MS-007)

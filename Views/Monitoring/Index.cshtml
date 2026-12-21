@@ -2,13 +2,16 @@
 
 @{
     ViewData["Title"] = "Monitoring";
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Monitoring";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Student hours monitoring</h1>
 
     @* Download the CSV with the same filters that are on screen *@
-    <a asp-action="Export"
+    <a asp-controller="Monitoring"
+       asp-action="Export"
        asp-route-companyId="@Model.CompanyId"
        asp-route-status="@Model.Status"
        asp-route-search="@Model.Search"
@@ -16,7 +19,7 @@
 </div>
 
 @* Filters. method="get" puts the choices in the address bar. *@
-<form asp-action="Index" method="get" class="row g-2 mb-4">
+<form asp-controller="@currentController" asp-action="@currentAction" method="get" class="row g-2 mb-4">
     <div class="col-md-3">
         <select asp-for="CompanyId" asp-items="Model.Companies" class="form-select">
             <option value="">All companies</option>
@@ -38,7 +41,7 @@
 
     <div class="col-md-2">
         <button type="submit" class="btn btn-primary">Filter</button>
-        <a asp-action="Index" class="btn btn-link">Clear</a>
+        <a asp-controller="@currentController" asp-action="@currentAction" class="btn btn-link">Clear</a>
     </div>
 </form>
 
