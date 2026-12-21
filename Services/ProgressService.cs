@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Models;
@@ -25,7 +25,7 @@ public class ProgressService : IProgressService
             return new ProgressResult(0, 0, 0);
 
         // SQLite cannot sum decimals in a query — sum in memory
-        decimal approved = SumApproved(placement);
+        decimal approved = ProgressCalculator.SumApprovedHours(placement.TimeLogs);
 
         // A placement that already has the required hours is Completed (FSD data flow, step 6).
         // Doing this here as well means it also corrects itself when the hours were not reached through
@@ -47,14 +47,8 @@ public class ProgressService : IProgressService
 
         if (placement is null) return;
 
-        await CompleteIfDoneAsync(placement, SumApproved(placement));
+        await CompleteIfDoneAsync(placement, ProgressCalculator.SumApprovedHours(placement.TimeLogs));
     }
-
-    // Only Approved logs count toward progress (MS-007).
-    private static decimal SumApproved(Placement placement) =>
-        placement.TimeLogs
-            .Where(l => l.Status == LogStatus.Approved)
-            .Sum(l => (decimal?)l.Hours) ?? 0m;
 
     // Marks an Active placement Completed once approved hours reach the required hours.
     private async Task CompleteIfDoneAsync(Placement placement, decimal approved)

@@ -17,4 +17,7 @@ public static class PhilippineTime
 
     /// <summary>The Philippine calendar date of a UTC moment. This is what LogDate holds.</summary>
     public static DateTime LocalDate(DateTime utc) => ToLocal(utc).Date;
+
+    /// <summary>Today's date in the Philippines. Use this instead of DateTime.Today, which depends on the server's time zone.</summary>
+    public static DateTime Today => LocalDate(DateTime.UtcNow);
 }

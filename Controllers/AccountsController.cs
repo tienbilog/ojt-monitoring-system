@@ -125,7 +125,7 @@ public class AccountsController : Controller
     // ---------- One-time password page ----------
 
     [HttpGet]
-    public IActionResult Created()
+    public new IActionResult Created()
     {
         // Reading TempData removes it, so the password is shown exactly once.
         var password = TempData["PwValue"] as string;

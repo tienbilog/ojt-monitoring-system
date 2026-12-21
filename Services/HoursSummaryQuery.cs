@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Services.Contracts;
@@ -38,13 +38,11 @@ public class HoursSummaryQuery : IHoursSummaryQuery
 
         var placements = await query.ToListAsync();
         var rows = new List<HoursSummaryRow>();
-        var today = DateTime.Today;
+        var today = PhilippineTime.Today;
 
         foreach (var p in placements)
         {
-            decimal approved = p.TimeLogs
-                .Where(l => l.Status == LogStatus.Approved)
-                .Sum(l => (decimal?)l.Hours) ?? 0m;
+            decimal approved = ProgressCalculator.SumApprovedHours(p.TimeLogs);
 
             decimal required = p.RequiredHours;
             decimal remaining = ProgressCalculator.GetRemainingHours(required, approved);

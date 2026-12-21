@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Services;
 
 namespace OjtMonitoringSystem.ViewModels;
 
@@ -26,12 +27,12 @@ public class PlacementViewModel
     [Required]
     [DataType(DataType.Date)]
     [Display(Name = "Start date")]
-    public DateTime StartDate { get; set; } = DateTime.Today;
+    public DateTime StartDate { get; set; } = PhilippineTime.Today;
 
     [Required]
     [DataType(DataType.Date)]
     [Display(Name = "End date")]
-    public DateTime EndDate { get; set; } = DateTime.Today.AddMonths(3);
+    public DateTime EndDate { get; set; } = PhilippineTime.Today.AddMonths(3);
 
     [Range(0.1, 9999.9, ErrorMessage = "Required hours must be greater than 0.")]
     [Display(Name = "Required hours")]

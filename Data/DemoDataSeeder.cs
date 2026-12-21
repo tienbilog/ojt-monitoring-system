@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Models;
@@ -14,7 +14,8 @@ public static class DemoDataSeeder
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
 
         // Idempotent: don't seed twice
-        if (await db.Companies.AnyAsync()) return;
+        if (await db.Companies.AnyAsync() ||
+            await userManager.FindByEmailAsync("supervisor1@ojt.test") is not null) return;
 
         const string devPassword = "Ojt@Demo123";
 
@@ -38,7 +39,7 @@ public static class DemoDataSeeder
         db.Companies.AddRange(c1, c2, c3);
         await db.SaveChangesAsync();
 
-        var today = DateTime.Today;
+        var today = PhilippineTime.Today;
 
         // 4. Placements
         var pCompleted = new Placement
@@ -113,8 +114,8 @@ public static class DemoDataSeeder
         // 5. TimeLogs (FSD v1.1: times are UTC, the day is the Philippine date; every log has an 8:00 to 17:00 shift
         //    with the fixed 60-minute break unless a scenario below says otherwise)
 
-        // Completed placement: 30 days * 8h = 240h Approved
-        for (int d = 0; d < 30; d++)
+        // Completed placement: 38 days * 8h = 304h Approved, which reaches the 300 required hours (TS-16)
+        for (int d = 0; d < 38; d++)
             db.TimeLogs.Add(NewLog(pCompleted, d, LogStatus.Approved, $"Day {d + 1} tasks"));
 
         // Behind-schedule placement: 5 approved days (40h) vs ~40 days elapsed
@@ -167,7 +168,7 @@ public static class DemoDataSeeder
         db.WeeklyReports.Add(new WeeklyReport
         {
             PlacementId = pCompleted.PlacementId,
-            WeekStartDate = pCompleted.StartDate,
+            WeekStartDate = TimeLogCalculator.WeekStart(pCompleted.StartDate),   // a Monday (FSD 7.2 E)
             Summary = "First week orientation and setup.",
             LearningsAndChallenges = "Learned the team workflow; challenge was environment setup.",
             SupervisorComment = "Good start. Keep it up.",

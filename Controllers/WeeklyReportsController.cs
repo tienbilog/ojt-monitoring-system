@@ -5,6 +5,7 @@ using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Extensions;
 using OjtMonitoringSystem.Models;
+using OjtMonitoringSystem.Services;
 using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
@@ -66,9 +67,7 @@ public class WeeklyReportsController : Controller
         WeeklyReportViewModel model = new WeeklyReportViewModel();
 
         // Suggest this week's Monday
-        DateTime today = DateTime.Today;
-        int daysSinceMonday = ((int)today.DayOfWeek + 6) % 7;
-        model.WeekStartDate = today.AddDays(-daysSinceMonday);
+        model.WeekStartDate = TimeLogCalculator.WeekStart(PhilippineTime.Today);
 
         return View(model);
     }

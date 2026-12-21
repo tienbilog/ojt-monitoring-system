@@ -1,3 +1,5 @@
+using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.Services;
 using Xunit;
 
@@ -147,4 +149,32 @@ public class ProgressCalculatorTests
         Assert.True(ProgressCalculator.IsBehindSchedule(300, 239, start, end, today));
         Assert.False(ProgressCalculator.IsBehindSchedule(300, 240, start, end, today));
     }
+
+    // ---------- Approved hours (MS-007, TS-17) ----------
+
+    [Fact]
+    public void SumApproved_CountsOnlyApprovedLogs()
+    {
+        var logs = new List<TimeLog>
+        {
+            new() { Status = LogStatus.Approved, Hours = 8m },
+            new() { Status = LogStatus.Pending, Hours = 8m },
+            new() { Status = LogStatus.Rejected, Hours = 8m }
+        };
+
+        Assert.Equal(8m, ProgressCalculator.SumApprovedHours(logs));
+    }
+
+    [Fact]
+    public void SumApproved_TreatsAMissingHoursValueAsZero()
+    {
+        var logs = new List<TimeLog>
+        {
+            new() { Status = LogStatus.Approved, Hours = null },
+            new() { Status = LogStatus.Approved, Hours = 7.5m }
+        };
+
+        Assert.Equal(7.5m, ProgressCalculator.SumApprovedHours(logs));
+    }
+
 }

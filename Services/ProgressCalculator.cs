@@ -1,3 +1,6 @@
+using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Models;
+
 namespace OjtMonitoringSystem.Services;
 
 // Pure calculation code (MS-007). It does not touch the database,
@@ -8,6 +11,13 @@ public static class ProgressCalculator
     // A student is "behind schedule" when approved hours are below
     // 80% of the hours they should have by now.
     private const decimal BehindScheduleFactor = 0.8m;
+
+    // Only Approved logs count toward progress (MS-007). Open, Pending and Rejected logs are ignored.
+    // Hours is null while a log is Open, so a missing value counts as 0.
+    public static decimal SumApprovedHours(IEnumerable<TimeLog> logs)
+    {
+        return logs.Where(l => l.Status == LogStatus.Approved).Sum(l => l.Hours ?? 0m);
+    }
 
     // remaining = required - approved (never below 0)
     public static decimal GetRemainingHours(decimal requiredHours, decimal approvedHours)
