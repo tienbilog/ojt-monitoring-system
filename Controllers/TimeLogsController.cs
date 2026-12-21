@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,15 +12,15 @@ using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// MS-005 / MS-006 (US-005, US-006). Owner: Member C.
-//   Student:     Index, Create, Edit      (own logs only)
-//   Supervisor:  Review, Approve, Reject  (own interns only)
-//   Coordinator: Student/{placementId}    (read-only)
-// Authorization rules: docs/authorization-checklist.md. Every action that takes an id checks ownership.
+// MS-005 / MS-006 (US-005, US-006), FSD v1.1: clock in/out, weekly supervisor review.
+//   Student:     Index, ClockIn, ClockOut, EditTasks   (own logs only)
+//   Supervisor:  Review, Approve, ApproveWeek, Reject, Adjust   (own interns only)
+//   Coordinator: Student/{placementId}                 (read-only)
+// The rules live in TimeLogCalculator; this controller does the lookups, the ownership checks and the saving.
 public class TimeLogsController : Controller
 {
     private readonly ApplicationDbContext _db;
-    private readonly IProgressService _progress;      // Member D's service
+    private readonly IProgressService _progress;
 
     public TimeLogsController(ApplicationDbContext db, IProgressService progress)
     {
@@ -39,9 +40,12 @@ public class TimeLogsController : Controller
         if (placement is null)
             return View(new StudentTimeLogsViewModel { HasActivePlacement = false });
 
-        var logs = await _db.Set<TimeLog>()
-            .Where(l => l.PlacementId == placement.PlacementId)
-            .ToListAsync();
+        // FSD 8.1: the free host has no scheduler, so the 12h flag and the 24h auto-close run on page load.
+        await ApplyPageLoadChecksAsync(l => l.PlacementId == placement.PlacementId);
+
+        var logs = await _db.TimeLogs.Where(l => l.PlacementId == placement.PlacementId).ToListAsync();
+        var open = logs.FirstOrDefault(l => l.Status == LogStatus.Open);
+        var today = PhilippineTime.LocalDate(DateTime.UtcNow);
 
         return View(new StudentTimeLogsViewModel
         {
@@ -49,7 +53,10 @@ public class TimeLogsController : Controller
             PlacementLabel = await GetCompanyNameAsync(placement.CompanyId),
             PlacementStart = placement.StartDate,
             PlacementEnd = placement.EndDate,
-            Items = logs.OrderByDescending(l => l.LogDate)
+            HasLogToday = logs.Any(l => l.LogDate.Date == today),
+            OpenLog = open is null ? null : ToItem(open),
+            Items = logs.Where(l => l.Status != LogStatus.Open)
+                        .OrderByDescending(l => l.LogDate)
                         .ThenByDescending(l => l.TimeIn)
                         .Select(ToItem)
                         .ToList()
@@ -57,125 +64,133 @@ public class TimeLogsController : Controller
     }
 
     [Authorize(Roles = Roles.Student)]
-    [HttpGet]
-    public async Task<IActionResult> Create()
-    {
-        var placement = await GetActivePlacementAsync(User.GetUserId());
-        if (placement is null) return RedirectToAction(nameof(Index));
-
-        // Start on today, kept inside the placement period.
-        var date = DateTime.Today;
-        if (date < placement.StartDate.Date) date = placement.StartDate.Date;
-        if (date > placement.EndDate.Date) date = placement.EndDate.Date;
-
-        var model = new TimeLogFormViewModel { LogDate = date };
-        await FillFormContextAsync(model, placement, null);
-        return View(model);
-    }
-
-    [Authorize(Roles = Roles.Student)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TimeLogFormViewModel model)
+    public async Task<IActionResult> ClockIn()
     {
-        // The placement comes from the signed-in student, never from the form.
         var placement = await GetActivePlacementAsync(User.GetUserId());
-        if (placement is null) return RedirectToAction(nameof(Index));
-
-        model.LogId = null;
-        model.TasksDone = model.TasksDone?.Trim() ?? string.Empty;
-
-        if (ModelState.IsValid) await ValidateLogAsync(model, placement, null);
-        if (!ModelState.IsValid)
+        if (placement is null)
         {
-            await FillFormContextAsync(model, placement, null);
-            return View(model);
+            TempData["Error"] = ErrorMessages.ClockInOutsidePlacement;          // E-009
+            return RedirectToAction(nameof(Index));
         }
 
-        var log = new TimeLog
-        {
-            PlacementId = placement.PlacementId,
-            LogDate = model.LogDate!.Value.Date,
-            TimeIn = model.TimeIn!.Value,
-            TimeOut = model.TimeOut!.Value,
-            BreakMinutes = model.BreakMinutes!.Value,
-            Hours = TimeLogCalculator.ComputeHours(model.TimeIn.Value, model.TimeOut.Value, model.BreakMinutes.Value),
-            TasksDone = model.TasksDone,
-            Status = LogStatus.Pending
-        };
-        _db.Set<TimeLog>().Add(log);
+        await ApplyPageLoadChecksAsync(l => l.PlacementId == placement.PlacementId);
 
+        var now = DateTime.UtcNow;                                               // server clock only
+        var localDate = PhilippineTime.LocalDate(now);
+
+        var hasOpenLog = await _db.TimeLogs.AnyAsync(l =>
+            l.PlacementId == placement.PlacementId && l.Status == LogStatus.Open);
+        var hasLogForDate = await _db.TimeLogs.AnyAsync(l =>
+            l.PlacementId == placement.PlacementId && l.LogDate == localDate);
+
+        var error = TimeLogCalculator.ValidateClockIn(
+            localDate, true, placement.StartDate, placement.EndDate, hasOpenLog, hasLogForDate);   // TS-06, 07, 18
+        if (error is not null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        _db.TimeLogs.Add(TimeLogCalculator.NewOpenLog(placement.PlacementId, now));
         try
         {
             await _db.SaveChangesAsync();
         }
         catch (DbUpdateException)
         {
-            // The unique index on (PlacementId, LogDate) caught a double submit.
-            ModelState.AddModelError(nameof(model.LogDate), ErrorMessages.DuplicateLogDate);
-            await FillFormContextAsync(model, placement, null);
-            return View(model);
+            // The unique index on (PlacementId, LogDate) caught a double click.
+            TempData["Error"] = ErrorMessages.DuplicateLogDate;
+            return RedirectToAction(nameof(Index));
         }
 
-        TempData["Success"] = "Time log submitted. It is now pending your supervisor's review.";
+        TempData["Success"] = "You are clocked in.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = Roles.Student)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClockOut(string? tasksDone)
+    {
+        var placement = await GetActivePlacementAsync(User.GetUserId());
+        var log = placement is null
+            ? null
+            : await _db.TimeLogs.FirstOrDefaultAsync(l =>
+                l.PlacementId == placement.PlacementId && l.Status == LogStatus.Open);
+
+        if (log is null)
+        {
+            TempData["Error"] = ErrorMessages.NotClockedIn;                      // E-015
+            return RedirectToAction(nameof(Index));
+        }
+
+        var now = DateTime.UtcNow;
+
+        // Open for more than 24 hours: the system closes it (TS-21) and the student fills in the tasks afterwards.
+        if (TimeLogCalculator.IsAutoCloseDue(log.TimeIn, now))
+        {
+            TimeLogCalculator.ApplyPageLoadChecks(log, now);
+            await _db.SaveChangesAsync();
+            TempData["Error"] = "Your clock-in was open for more than 24 hours, so the system closed it. Please add your tasks done.";
+            return RedirectToAction(nameof(EditTasks), new { id = log.LogId });
+        }
+
+        tasksDone = tasksDone?.Trim() ?? string.Empty;
+        if (tasksDone.Length == 0)
+        {
+            TempData["Error"] = "Tasks done is required.";
+            return RedirectToAction(nameof(Index));
+        }
+        if (tasksDone.Length > 500)
+        {
+            TempData["Error"] = "Tasks done cannot be longer than 500 characters.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        TimeLogCalculator.ClockOut(log, now, tasksDone);                         // TS-05, TS-20
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = "You are clocked out. Your log is pending your supervisor's review.";
         return RedirectToAction(nameof(Index));
     }
 
     [Authorize(Roles = Roles.Student)]
     [HttpGet]
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> EditTasks(int id)
     {
         var (log, placement) = await LoadLogWithPlacementAsync(id);
         if (log is null || placement is null) return NotFound();
-        if (placement.StudentId != User.GetUserId()) return Forbid();      // TS-11
+        if (placement.StudentId != User.GetUserId()) return Forbid();            // TS-11
 
-        if (log.Status == LogStatus.Approved)                              // E-010
-        {
-            TempData["Error"] = ErrorMessages.ApprovedLogLocked;
-            return RedirectToAction(nameof(Index));
-        }
+        var blocked = CheckTasksEditable(log);
+        if (blocked is not null) return blocked;
 
-        var model = new TimeLogFormViewModel
-        {
-            LogId = log.LogId,
-            LogDate = log.LogDate,
-            TimeIn = log.TimeIn,
-            TimeOut = log.TimeOut,
-            BreakMinutes = log.BreakMinutes,
-            TasksDone = log.TasksDone
-        };
-        await FillFormContextAsync(model, placement, log);
-        return View(model);
+        return View(ToTaskModel(log));
     }
 
+    // Only the tasks done can change. There are no time fields, so any time value in the request is ignored (TS-19).
     [Authorize(Roles = Roles.Student)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, TimeLogFormViewModel model)
+    public async Task<IActionResult> EditTasks(int id, TaskEditViewModel model)
     {
         var (log, placement) = await LoadLogWithPlacementAsync(id);
         if (log is null || placement is null) return NotFound();
-        if (placement.StudentId != User.GetUserId()) return Forbid();      // TS-11
+        if (placement.StudentId != User.GetUserId()) return Forbid();            // TS-11
 
-        if (log.Status == LogStatus.Approved)                              // E-010, TS-10
-        {
-            TempData["Error"] = ErrorMessages.ApprovedLogLocked;
-            return RedirectToAction(nameof(Index));
-        }
+        var blocked = CheckTasksEditable(log);                                    // E-008, TS-10
+        if (blocked is not null) return blocked;
 
-        model.LogId = id;                                                  // the route id wins
         model.TasksDone = model.TasksDone?.Trim() ?? string.Empty;
+        if (model.TasksDone.Length == 0)
+            ModelState.AddModelError(nameof(model.TasksDone), "Tasks done is required.");
 
-        if (ModelState.IsValid) await ValidateLogAsync(model, placement, id);
         if (!ModelState.IsValid)
         {
-            await FillFormContextAsync(model, placement, log);
-            return View(model);
+            var form = ToTaskModel(log);
+            form.TasksDone = model.TasksDone;
+            return View(form);
         }
 
-        log.LogDate = model.LogDate!.Value.Date;
-        log.TimeIn = model.TimeIn!.Value;
-        log.TimeOut = model.TimeOut!.Value;
-        log.BreakMinutes = model.BreakMinutes!.Value;
-        log.Hours = TimeLogCalculator.ComputeHours(log.TimeIn, log.TimeOut, log.BreakMinutes);
         log.TasksDone = model.TasksDone;
 
         // A fixed rejected log goes back to the supervisor.
@@ -186,111 +201,121 @@ public class TimeLogsController : Controller
             log.ReviewedAt = null;
         }
 
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException)
-        {
-            ModelState.AddModelError(nameof(model.LogDate), ErrorMessages.DuplicateLogDate);
-            await FillFormContextAsync(model, placement, log);
-            return View(model);
-        }
+        await _db.SaveChangesAsync();
 
-        TempData["Success"] = "Time log updated.";
+        TempData["Success"] = "Tasks updated.";
         return RedirectToAction(nameof(Index));
     }
 
     // =====================================================================
-    // SUPERVISOR
+    // SUPERVISOR (weekly review)
     // =====================================================================
 
+    // Route: /TimeLogs/Review?week=2026-12-21   (any date; the page shows the Monday-to-Sunday week that contains it)
     [Authorize(Roles = Roles.Supervisor)]
     [HttpGet]
-    public async Task<IActionResult> Review(string? status)
+    public async Task<IActionResult> Review(DateTime? week)
     {
         var userId = User.GetUserId();
+        await ApplyPageLoadChecksAsync(l => l.Placement.SupervisorId == userId);
 
-        var filter = status is LogStatus.Approved or LogStatus.Rejected or "All"
-            ? status
-            : LogStatus.Pending;
+        var weekStart = TimeLogCalculator.WeekStart(week ?? PhilippineTime.LocalDate(DateTime.UtcNow));
+        var weekEnd = weekStart.AddDays(6);
 
-        // Only the logs of placements assigned to THIS supervisor (US-006).
-        var query =
-            from l in _db.Set<TimeLog>()
-            join p in _db.Set<Placement>() on l.PlacementId equals p.PlacementId
-            join u in _db.Set<ApplicationUser>() on p.StudentId equals u.Id
-            join c in _db.Set<Company>() on p.CompanyId equals c.CompanyId
+        var rows = await (
+            from l in _db.TimeLogs
+            join p in _db.Placements on l.PlacementId equals p.PlacementId
+            join s in _db.Users on p.StudentId equals s.Id
+            join c in _db.Companies on p.CompanyId equals c.CompanyId
             where p.SupervisorId == userId
-            select new { Log = l, StudentName = u.FullName, u.StudentNumber, CompanyName = c.Name };
+                  && l.Status != LogStatus.Open
+                  && l.LogDate >= weekStart && l.LogDate <= weekEnd
+            select new { Log = l, StudentName = s.FullName, StudentNumber = s.StudentNumber, CompanyName = c.Name }
+        ).ToListAsync();
 
-        if (filter != "All")
-            query = query.Where(x => x.Log.Status == filter);
+        var pendingCount = await _db.TimeLogs.CountAsync(l =>
+            l.Placement.SupervisorId == userId && l.Status == LogStatus.Pending);
 
-        var rows = await query.ToListAsync();
-
-        // Oldest first when there is work to do, newest first when browsing history.
-        var ordered = filter == LogStatus.Pending
-            ? rows.OrderBy(r => r.Log.LogDate).ThenBy(r => r.Log.TimeIn)
-            : rows.OrderByDescending(r => r.Log.LogDate).ThenByDescending(r => r.Log.TimeIn);
-
-        var pendingCount = await (
-            from l in _db.Set<TimeLog>()
-            join p in _db.Set<Placement>() on l.PlacementId equals p.PlacementId
-            where p.SupervisorId == userId && l.Status == LogStatus.Pending
-            select l.LogId).CountAsync();
+        var logsInWeek = rows.Select(r => r.Log).ToList();
+        var approvable = TimeLogCalculator.GetApprovableInWeek(logsInWeek, weekStart);
 
         return View(new ReviewViewModel
         {
-            Status = filter,
+            WeekStart = weekStart,
             PendingCount = pendingCount,
-            Items = ordered.Select(r => new ReviewLogItem
-            {
-                LogId = r.Log.LogId,
-                LogDate = r.Log.LogDate,
-                TimeIn = r.Log.TimeIn,
-                TimeOut = r.Log.TimeOut,
-                BreakMinutes = r.Log.BreakMinutes,
-                Hours = r.Log.Hours,
-                TasksDone = r.Log.TasksDone,
-                Status = r.Log.Status,
-                SupervisorRemarks = r.Log.SupervisorRemarks,
-                ReviewedAt = r.Log.ReviewedAt,
-                StudentName = r.StudentName,
-                StudentNumber = r.StudentNumber,
-                CompanyName = r.CompanyName
-            }).ToList()
+            ApprovableCount = approvable.Count,
+            FlaggedPendingCount = logsInWeek.Count(l => l.Status == LogStatus.Pending && l.IsFlagged),
+            Items = rows
+                .OrderBy(r => r.StudentName).ThenBy(r => r.Log.LogDate)
+                .Select(r => ToReviewItem(r.Log, r.StudentName, r.StudentNumber, r.CompanyName))
+                .ToList()
         });
     }
 
     [Authorize(Roles = Roles.Supervisor)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(int id)
+    public async Task<IActionResult> Approve(int id, DateTime? week)
     {
         var (log, placement) = await LoadLogWithPlacementAsync(id);
         if (log is null || placement is null) return NotFound();
-        if (placement.SupervisorId != User.GetUserId()) return Forbid();   // TS-11
+        if (placement.SupervisorId != User.GetUserId()) return Forbid();         // TS-11
 
         if (log.Status != LogStatus.Pending)
         {
-            TempData["Error"] = "This log has already been reviewed.";
-            return RedirectToAction(nameof(Review));
+            TempData["Error"] = log.Status == LogStatus.Approved
+                ? ErrorMessages.ApprovedLogLocked                                 // E-008
+                : "This log has already been reviewed.";
+            return ReviewRedirect(week);
         }
 
         log.Status = LogStatus.Approved;
-        log.SupervisorRemarks = null;
-        log.ReviewedAt = DateTime.Now;
+        if (!log.IsAdjusted) log.SupervisorRemarks = null;                        // an adjustment remark is kept
+        log.ReviewedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        // MS-007: the approval may bring the student to the required hours. D's service then marks the
-        // placement Completed (TS-16), which is what unlocks the supervisor's evaluation (US-009).
-        await _progress.RefreshCompletionAsync(placement.PlacementId);
-        await _db.Entry(placement).ReloadAsync();
+        await RefreshCompletionAsync(placement);
 
         TempData["Success"] = placement.Status == PlacementStatus.Completed
             ? "Log approved. This student has now completed the required hours."
             : "Log approved.";
-        return RedirectToAction(nameof(Review));
+        return ReviewRedirect(week);
+    }
+
+    // "Approve week" (TS-24): approves the unflagged pending logs. Flagged logs stay Pending.
+    [Authorize(Roles = Roles.Supervisor)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveWeek(DateTime week)
+    {
+        var userId = User.GetUserId();
+        var weekStart = TimeLogCalculator.WeekStart(week);
+        var weekEnd = weekStart.AddDays(6);
+
+        var pending = await _db.TimeLogs
+            .Where(l => l.Placement.SupervisorId == userId
+                        && l.Status == LogStatus.Pending
+                        && l.LogDate >= weekStart && l.LogDate <= weekEnd)
+            .ToListAsync();
+
+        var approvable = TimeLogCalculator.GetApprovableInWeek(pending, weekStart);
+        var now = DateTime.UtcNow;
+        foreach (var log in approvable)
+        {
+            log.Status = LogStatus.Approved;
+            log.ReviewedAt = now;
+        }
+        await _db.SaveChangesAsync();
+
+        foreach (var placementId in approvable.Select(l => l.PlacementId).Distinct())
+            await _progress.RefreshCompletionAsync(placementId);
+
+        var skipped = pending.Count - approvable.Count;
+        if (approvable.Count == 0)
+            TempData["Error"] = "There are no unflagged pending logs to approve in this week.";
+        else
+            TempData["Success"] = $"Approved {approvable.Count} log(s)."
+                + (skipped > 0 ? $" {skipped} flagged log(s) need an individual decision." : string.Empty);
+
+        return ReviewRedirect(weekStart);
     }
 
     [Authorize(Roles = Roles.Supervisor)]
@@ -299,48 +324,92 @@ public class TimeLogsController : Controller
     {
         var (log, placement) = await LoadLogWithPlacementAsync(input.LogId);
         if (log is null || placement is null) return NotFound();
-        if (placement.SupervisorId != User.GetUserId()) return Forbid();   // TS-11
+        if (placement.SupervisorId != User.GetUserId()) return Forbid();         // TS-11
 
-        if (!ModelState.IsValid)                                            // E-009, TS-08
+        if (!ModelState.IsValid)                                                  // E-007, TS-08
         {
             TempData["Error"] = ModelState.Values
                 .SelectMany(v => v.Errors)
                 .Select(e => e.ErrorMessage)
                 .FirstOrDefault(m => !string.IsNullOrEmpty(m)) ?? ErrorMessages.RemarksRequiredOnReject;
-            return RedirectToAction(nameof(Review));
+            return ReviewRedirect(input.Week);
         }
 
         if (log.Status != LogStatus.Pending)
         {
-            TempData["Error"] = "This log has already been reviewed.";
-            return RedirectToAction(nameof(Review));
+            TempData["Error"] = log.Status == LogStatus.Approved
+                ? ErrorMessages.ApprovedLogLocked
+                : "This log has already been reviewed.";
+            return ReviewRedirect(input.Week);
         }
 
         log.Status = LogStatus.Rejected;
         log.SupervisorRemarks = input.Remarks!.Trim();
-        log.ReviewedAt = DateTime.Now;
+        log.ReviewedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        TempData["Success"] = "Log rejected. The student can fix it and resubmit.";
-        return RedirectToAction(nameof(Review));
+        TempData["Success"] = "Log rejected. The student can fix the tasks done and resubmit.";
+        return ReviewRedirect(input.Week);
+    }
+
+    // Adjust the time in and/or time out of a PENDING log with a remark (TS-22, TS-23, TS-25).
+    [Authorize(Roles = Roles.Supervisor)]
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Adjust(AdjustLogInput input)
+    {
+        var (log, placement) = await LoadLogWithPlacementAsync(input.LogId);
+        if (log is null || placement is null) return NotFound();
+        if (placement.SupervisorId != User.GetUserId()) return Forbid();         // TS-11
+
+        if (log.Status == LogStatus.Approved)                                     // E-008, TS-25
+        {
+            TempData["Error"] = ErrorMessages.ApprovedLogLocked;
+            return ReviewRedirect(input.Week);
+        }
+        if (log.Status != LogStatus.Pending)
+        {
+            TempData["Error"] = "Only pending logs can be adjusted.";
+            return ReviewRedirect(input.Week);
+        }
+        if (!ModelState.IsValid || input.NewTimeIn is null || input.NewTimeOut is null)
+        {
+            TempData["Error"] = "Enter both the new time in and the new time out.";
+            return ReviewRedirect(input.Week);
+        }
+
+        var newIn = PhilippineTime.ToUtc(input.NewTimeIn.Value);                  // entered in Philippine time
+        var newOut = PhilippineTime.ToUtc(input.NewTimeOut.Value);
+
+        var errors = TimeLogCalculator.ValidateAdjustment(newIn, newOut, input.Remarks);
+        if (errors.Count > 0)                                                     // E-007, TS-23
+        {
+            TempData["Error"] = errors[0].Message;
+            return ReviewRedirect(input.Week);
+        }
+
+        TimeLogCalculator.ApplyAdjustment(log, newIn, newOut);
+        log.SupervisorRemarks = input.Remarks!.Trim();
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = "Log adjusted. The original times are kept and the hours were recomputed.";
+        return ReviewRedirect(input.Week);
     }
 
     // =====================================================================
     // COORDINATOR (read-only)
     // =====================================================================
 
-    // Route: /TimeLogs/Student/{id}  where id = the PlacementId (the dashboard links here).
+    // Route: /TimeLogs/Student/{id}  where id = the PlacementId (the monitoring page links here).
     [Authorize(Roles = Roles.Coordinator)]
     [HttpGet]
     public async Task<IActionResult> Student(int id)
     {
-        var placement = await _db.Set<Placement>().FirstOrDefaultAsync(p => p.PlacementId == id);
+        var placement = await _db.Placements.FirstOrDefaultAsync(p => p.PlacementId == id);
         if (placement is null) return NotFound();
 
-        var student = await _db.Set<ApplicationUser>().FirstOrDefaultAsync(u => u.Id == placement.StudentId);
-        var supervisor = await _db.Set<ApplicationUser>().FirstOrDefaultAsync(u => u.Id == placement.SupervisorId);
-
-        var logs = await _db.Set<TimeLog>().Where(l => l.PlacementId == placement.PlacementId).ToListAsync();
+        var student = await _db.Users.FirstOrDefaultAsync(u => u.Id == placement.StudentId);
+        var supervisor = await _db.Users.FirstOrDefaultAsync(u => u.Id == placement.SupervisorId);
+        var logs = await _db.TimeLogs.Where(l => l.PlacementId == placement.PlacementId).ToListAsync();
 
         return View(new CoordinatorStudentLogsViewModel
         {
@@ -365,62 +434,102 @@ public class TimeLogsController : Controller
     // =====================================================================
 
     private Task<Placement?> GetActivePlacementAsync(string? studentId) =>
-        _db.Set<Placement>().FirstOrDefaultAsync(p =>
+        _db.Placements.FirstOrDefaultAsync(p =>
             p.StudentId == studentId && p.Status == PlacementStatus.Active);
 
     private async Task<(TimeLog? Log, Placement? Placement)> LoadLogWithPlacementAsync(int logId)
     {
-        var log = await _db.Set<TimeLog>().FirstOrDefaultAsync(l => l.LogId == logId);
+        var log = await _db.TimeLogs.FirstOrDefaultAsync(l => l.LogId == logId);
         if (log is null) return (null, null);
 
-        var placement = await _db.Set<Placement>().FirstOrDefaultAsync(p => p.PlacementId == log.PlacementId);
+        var placement = await _db.Placements.FirstOrDefaultAsync(p => p.PlacementId == log.PlacementId);
         return (log, placement);
     }
 
     private Task<string?> GetCompanyNameAsync(int companyId) =>
-        _db.Set<Company>().Where(c => c.CompanyId == companyId).Select(c => (string?)c.Name).FirstOrDefaultAsync();
+        _db.Companies.Where(c => c.CompanyId == companyId).Select(c => (string?)c.Name).FirstOrDefaultAsync();
 
-    // Rules that need no database live in TimeLogCalculator.Validate (E-005, E-006, E-011, E-012).
-    // The duplicate-date rule (E-007) needs the database, so it is checked here.
-    private async Task ValidateLogAsync(TimeLogFormViewModel model, Placement placement, int? excludeLogId)
+    // The page-load check for the Open logs inside a scope (a placement, or all of one supervisor's students).
+    private async Task ApplyPageLoadChecksAsync(Expression<Func<TimeLog, bool>> scope)
     {
-        var date = model.LogDate!.Value.Date;
-
-        var errors = TimeLogCalculator.Validate(
-            date, model.TimeIn!.Value, model.TimeOut!.Value, model.BreakMinutes!.Value,
-            DateTime.Today, placement.StartDate, placement.EndDate);
-
-        foreach (var error in errors)
-            ModelState.AddModelError(error.Field, error.Message);
-
-        var exclude = excludeLogId ?? 0;
-        var duplicate = await _db.Set<TimeLog>().AnyAsync(l =>
-            l.PlacementId == placement.PlacementId && l.LogDate == date && l.LogId != exclude);
-
-        if (duplicate)
-            ModelState.AddModelError(nameof(model.LogDate), ErrorMessages.DuplicateLogDate);
+        var open = await _db.TimeLogs.Where(l => l.Status == LogStatus.Open).Where(scope).ToListAsync();
+        var now = DateTime.UtcNow;
+        var changed = false;
+        foreach (var log in open)
+            if (TimeLogCalculator.ApplyPageLoadChecks(log, now)) changed = true;
+        if (changed) await _db.SaveChangesAsync();
     }
 
-    private async Task FillFormContextAsync(TimeLogFormViewModel model, Placement placement, TimeLog? log)
+    // MS-007: an approval may bring the student to the required hours. D's service then marks the placement Completed.
+    private async Task RefreshCompletionAsync(Placement placement)
     {
-        model.PlacementLabel = await GetCompanyNameAsync(placement.CompanyId);
-        model.PlacementStart = placement.StartDate;
-        model.PlacementEnd = placement.EndDate;
-        model.Status = log?.Status;
-        model.SupervisorRemarks = log?.SupervisorRemarks;
+        await _progress.RefreshCompletionAsync(placement.PlacementId);
+        await _db.Entry(placement).ReloadAsync();
     }
 
-    private static TimeLogListItem ToItem(TimeLog l) => new()
+    // Students may edit the tasks of Pending or Rejected logs only.
+    private IActionResult? CheckTasksEditable(TimeLog log)
     {
-        LogId = l.LogId,
-        LogDate = l.LogDate,
-        TimeIn = l.TimeIn,
-        TimeOut = l.TimeOut,
-        BreakMinutes = l.BreakMinutes,
-        Hours = l.Hours,
-        TasksDone = l.TasksDone,
-        Status = l.Status,
-        SupervisorRemarks = l.SupervisorRemarks,
-        ReviewedAt = l.ReviewedAt
+        if (log.Status == LogStatus.Approved)
+        {
+            TempData["Error"] = ErrorMessages.ApprovedLogLocked;                  // E-008
+            return RedirectToAction(nameof(Index));
+        }
+        if (log.Status == LogStatus.Open)
+        {
+            TempData["Error"] = "You are still clocked in. Clock out to enter your tasks done.";
+            return RedirectToAction(nameof(Index));
+        }
+        return null;
+    }
+
+    private IActionResult ReviewRedirect(DateTime? week) =>
+        RedirectToAction(nameof(Review), new { week = week?.ToString("yyyy-MM-dd") });
+
+    private static TaskEditViewModel ToTaskModel(TimeLog log) => new()
+    {
+        LogId = log.LogId,
+        LogDate = log.LogDate,
+        Status = log.Status,
+        SupervisorRemarks = log.SupervisorRemarks,
+        TasksDone = log.TasksDone
     };
+
+    private static void Fill(TimeLogListItem item, TimeLog l)
+    {
+        item.LogId = l.LogId;
+        item.LogDate = l.LogDate;
+        item.TimeIn = l.TimeIn;
+        item.TimeOut = l.TimeOut;
+        item.BreakMinutes = l.BreakMinutes;
+        item.Hours = l.Hours;
+        item.TasksDone = l.TasksDone;
+        item.Status = l.Status;
+        item.IsFlagged = l.IsFlagged;
+        item.FlagReason = l.FlagReason;
+        item.IsAdjusted = l.IsAdjusted;
+        item.OriginalTimeIn = l.OriginalTimeIn;
+        item.OriginalTimeOut = l.OriginalTimeOut;
+        item.SupervisorRemarks = l.SupervisorRemarks;
+        item.ReviewedAt = l.ReviewedAt;
+    }
+
+    private static TimeLogListItem ToItem(TimeLog l)
+    {
+        var item = new TimeLogListItem();
+        Fill(item, l);
+        return item;
+    }
+
+    private static ReviewLogItem ToReviewItem(TimeLog l, string studentName, string? studentNumber, string companyName)
+    {
+        var item = new ReviewLogItem
+        {
+            StudentName = studentName,
+            StudentNumber = studentNumber,
+            CompanyName = companyName
+        };
+        Fill(item, l);
+        return item;
+    }
 }

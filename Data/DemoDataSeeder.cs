@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Models;
+using OjtMonitoringSystem.Services;
 
 namespace OjtMonitoringSystem.Data;
 
@@ -109,86 +110,56 @@ public static class DemoDataSeeder
         db.Placements.AddRange(pCompleted, pBehind, pActive3, pActive4, pActive5, pActive6);
         await db.SaveChangesAsync();
 
-        // 5. TimeLogs
+        // 5. TimeLogs (FSD v1.1: times are UTC, the day is the Philippine date; every log has an 8:00 to 17:00 shift
+        //    with the fixed 60-minute break unless a scenario below says otherwise)
+
         // Completed placement: 30 days * 8h = 240h Approved
         for (int d = 0; d < 30; d++)
-        {
-            db.TimeLogs.Add(new TimeLog
-            {
-                PlacementId = pCompleted.PlacementId,
-                LogDate = pCompleted.StartDate.AddDays(d),
-                TimeIn = new TimeSpan(8, 0, 0),
-                TimeOut = new TimeSpan(17, 0, 0),
-                BreakMinutes = 60,
-                Hours = 8.00m,
-                TasksDone = $"Day {d + 1} tasks",
-                Status = LogStatus.Approved,
-                ReviewedAt = pCompleted.StartDate.AddDays(d + 1)
-            });
-        }
+            db.TimeLogs.Add(NewLog(pCompleted, d, LogStatus.Approved, $"Day {d + 1} tasks"));
 
         // Behind-schedule placement: 5 approved days (40h) vs ~40 days elapsed
         for (int d = 0; d < 5; d++)
-        {
-            db.TimeLogs.Add(new TimeLog
-            {
-                PlacementId = pBehind.PlacementId,
-                LogDate = pBehind.StartDate.AddDays(d),
-                TimeIn = new TimeSpan(8, 0, 0),
-                TimeOut = new TimeSpan(17, 0, 0),
-                BreakMinutes = 60,
-                Hours = 8.00m,
-                TasksDone = $"Day {d + 1} tasks",
-                Status = LogStatus.Approved,
-                ReviewedAt = pBehind.StartDate.AddDays(d + 1)
-            });
-        }
+            db.TimeLogs.Add(NewLog(pBehind, d, LogStatus.Approved, $"Day {d + 1} tasks"));
 
         // Pending and Rejected logs for the behind-schedule placement
-        db.TimeLogs.Add(new TimeLog
-        {
-            PlacementId = pBehind.PlacementId,
-            LogDate = pBehind.StartDate.AddDays(5),
-            TimeIn = new TimeSpan(8, 0, 0),
-            TimeOut = new TimeSpan(17, 0, 0),
-            BreakMinutes = 60,
-            Hours = 8.00m,
-            TasksDone = "Pending task",
-            Status = LogStatus.Pending
-        });
-        db.TimeLogs.Add(new TimeLog
-        {
-            PlacementId = pBehind.PlacementId,
-            LogDate = pBehind.StartDate.AddDays(6),
-            TimeIn = new TimeSpan(8, 0, 0),
-            TimeOut = new TimeSpan(17, 0, 0),
-            BreakMinutes = 60,
-            Hours = 8.00m,
-            TasksDone = "Rejected task",
-            Status = LogStatus.Rejected,
-            SupervisorRemarks = "Please add more detail.",
-            ReviewedAt = pBehind.StartDate.AddDays(7)
-        });
+        db.TimeLogs.Add(NewLog(pBehind, 5, LogStatus.Pending, "Pending task"));
+
+        var rejected = NewLog(pBehind, 6, LogStatus.Rejected, "Rejected task");
+        rejected.SupervisorRemarks = "Please add more detail.";
+        db.TimeLogs.Add(rejected);
 
         // Active placements: 3 approved logs each
         foreach (var p in new[] { pActive3, pActive4, pActive5, pActive6 })
-        {
             for (int d = 0; d < 3; d++)
-            {
-                db.TimeLogs.Add(new TimeLog
-                {
-                    PlacementId = p.PlacementId,
-                    LogDate = p.StartDate.AddDays(d),
-                    TimeIn = new TimeSpan(8, 0, 0),
-                    TimeOut = new TimeSpan(17, 0, 0),
-                    BreakMinutes = 60,
-                    Hours = 8.00m,
-                    TasksDone = $"Day {d + 1} tasks",
-                    Status = LogStatus.Approved,
-                    ReviewedAt = p.StartDate.AddDays(d + 1)
-                });
-            }
-        }
+                db.TimeLogs.Add(NewLog(p, d, LogStatus.Approved, $"Day {d + 1} tasks"));
+
+        // --- Scenarios for the weekly review (Supervisor One reviews Student 3; Supervisor Two reviews 4, 5 and 6) ---
+
+        // Student 3: a LONG SHIFT (6:00 to 19:30, 13.5h session) -> flagged, individual decision needed (TS-20)
+        var longShift = NewLog(pActive3, 3, LogStatus.Pending, "Overtime deployment support", startHour: 6, workedMinutes: 810);
+        longShift.IsFlagged = true;
+        longShift.FlagReason = FlagReasons.LongShift;
+        db.TimeLogs.Add(longShift);
+
+        // Student 4: an AUTO-CLOSED clock-in (closed by the system at time in + 24h), tasks still empty (TS-21)
+        var autoClosed = NewLog(pActive4, 3, LogStatus.Pending, string.Empty, workedMinutes: 24 * 60);
+        autoClosed.IsFlagged = true;
+        autoClosed.FlagReason = FlagReasons.AutoClosed;
+        db.TimeLogs.Add(autoClosed);
+
+        // Student 5: an ADJUSTED log (time in corrected from 8:30 to 8:00 by the supervisor) (TS-22)
+        var adjusted = NewLog(pActive5, 3, LogStatus.Pending, "Database setup", startHour: 8, startMinute: 30, workedMinutes: 510);
+        adjusted.OriginalTimeIn = adjusted.TimeIn;
+        adjusted.OriginalTimeOut = adjusted.TimeOut;
+        adjusted.TimeIn = adjusted.TimeIn.AddMinutes(-30);
+        adjusted.Hours = TimeLogCalculator.ComputeHours(adjusted.TimeIn, adjusted.TimeOut!.Value, adjusted.BreakMinutes);
+        adjusted.IsAdjusted = true;
+        adjusted.SupervisorRemarks = "Corrected the time in.";
+        db.TimeLogs.Add(adjusted);
+
+        // Student 6: two ordinary pending logs, so "Approve week" has something to approve (TS-24)
+        db.TimeLogs.Add(NewLog(pActive6, 3, LogStatus.Pending, "API endpoints"));
+        db.TimeLogs.Add(NewLog(pActive6, 4, LogStatus.Pending, "Unit tests"));
 
         await db.SaveChangesAsync();
 
@@ -217,6 +188,33 @@ public static class DemoDataSeeder
             Comments = "Consistent and reliable throughout the placement."
         });
         await db.SaveChangesAsync();
+    }
+
+    // A finished log: dayOffset days after the placement start, clocked in at startHour:startMinute (Philippine time)
+    // and worked for workedMinutes. Times are stored in UTC.
+    private static TimeLog NewLog(Placement placement, int dayOffset, string status, string tasks,
+        int startHour = 8, int startMinute = 0, int workedMinutes = 9 * 60)
+    {
+        var date = placement.StartDate.Date.AddDays(dayOffset);
+        var timeIn = PhilippineTime.ToUtc(date.AddHours(startHour).AddMinutes(startMinute));
+        var timeOut = timeIn.AddMinutes(workedMinutes);
+
+        var log = new TimeLog
+        {
+            PlacementId = placement.PlacementId,
+            LogDate = date,
+            TimeIn = timeIn,
+            TimeOut = timeOut,
+            BreakMinutes = AppLimits.DefaultBreakMinutes,
+            Hours = TimeLogCalculator.ComputeHours(timeIn, timeOut, AppLimits.DefaultBreakMinutes),
+            TasksDone = tasks,
+            Status = status
+        };
+
+        if (status == LogStatus.Approved || status == LogStatus.Rejected)
+            log.ReviewedAt = timeOut.AddHours(20);
+
+        return log;
     }
 
     private static async Task<ApplicationUser> CreateUser(

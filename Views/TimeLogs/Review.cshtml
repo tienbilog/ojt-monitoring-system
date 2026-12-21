@@ -1,122 +1,140 @@
-@model OjtMonitoringSystem.ViewModels.ReviewViewModel
 @using OjtMonitoringSystem.Constants
+@model OjtMonitoringSystem.ViewModels.ReviewViewModel
 @{
-    ViewData["Title"] = "Review time logs";
+    ViewData["Title"] = "Weekly review";
+    var weekParam = Model.WeekStart.ToString("yyyy-MM-dd");
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-    <div>
-        <h1 class="h3 mb-0">Review time logs</h1>
-        <span class="text-muted small">Pending logs from your interns: @Model.PendingCount</span>
-    </div>
+<h1 class="h3 mb-3">Weekly review</h1>
 
-    <form asp-action="Review" method="get" class="d-flex gap-2">
-        <select name="status" class="form-select" onchange="this.form.submit()">
-            <option value="@LogStatus.Pending" selected="@(Model.Status == LogStatus.Pending)">Pending</option>
-            <option value="@LogStatus.Approved" selected="@(Model.Status == LogStatus.Approved)">Approved</option>
-            <option value="@LogStatus.Rejected" selected="@(Model.Status == LogStatus.Rejected)">Rejected</option>
-            <option value="All" selected="@(Model.Status == "All")">All</option>
-        </select>
-        <noscript><button type="submit" class="btn btn-outline-secondary">Filter</button></noscript>
+@if (TempData["Success"] is string ok)
+{
+    <div class="alert alert-success" role="alert">@ok</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Review" asp-route-week="@Model.PrevWeek.ToString("yyyy-MM-dd")">&laquo; Previous week</a>
+    <strong>@Model.WeekStart.ToString("MMM d") &ndash; @Model.WeekEnd.ToString("MMM d, yyyy")</strong>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Review" asp-route-week="@Model.NextWeek.ToString("yyyy-MM-dd")">Next week &raquo;</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Review">This week</a>
+    <span class="ms-auto text-muted">Pending in all weeks: @Model.PendingCount</span>
+</div>
+
+@if (Model.ApprovableCount > 0)
+{
+    <form asp-action="ApproveWeek" method="post" class="mb-3">
+        <input type="hidden" name="week" value="@weekParam" />
+        <button type="submit" class="btn btn-success">Approve week (@Model.ApprovableCount unflagged)</button>
+        @if (Model.FlaggedPendingCount > 0)
+        {
+            <span class="text-muted ms-2">@Model.FlaggedPendingCount flagged log(s) need an individual decision.</span>
+        }
     </form>
-</div>
+}
+else if (Model.FlaggedPendingCount > 0)
+{
+    <p class="text-muted">@Model.FlaggedPendingCount flagged log(s) need an individual decision.</p>
+}
 
-<div class="table-responsive">
-    <table class="table table-hover align-middle">
-        <thead>
-            <tr>
-                <th>Student</th>
-                <th>Company</th>
-                <th>Date</th>
-                <th>Time</th>
-                <th class="text-end">Break</th>
-                <th class="text-end">Hours</th>
-                <th>Tasks done</th>
-                <th>Status</th>
-                <th class="text-end">Action</th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var log in Model.Items)
-        {
-            <tr>
-                <td>
-                    @log.StudentName
-                    @if (!string.IsNullOrEmpty(log.StudentNumber))
+@if (Model.Items.Count == 0)
+{
+    <p class="text-muted">There are no logs for this week.</p>
+}
+else
+{
+    foreach (var group in Model.Items.GroupBy(i => i.StudentName))
+    {
+        <h2 class="h5 mt-4">@group.Key <small class="text-muted">@group.First().CompanyName</small></h2>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Time in</th>
+                        <th>Time out</th>
+                        <th>Hours</th>
+                        <th>Status</th>
+                        <th>Tasks done</th>
+                        <th>Remarks</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in group)
                     {
-                        <div class="text-muted small">@log.StudentNumber</div>
-                    }
-                </td>
-                <td>@log.CompanyName</td>
-                <td class="text-nowrap">@log.LogDate.ToString("MMM d, yyyy")</td>
-                <td class="text-nowrap">@log.TimeRange</td>
-                <td class="text-end">@log.BreakMinutes min</td>
-                <td class="text-end">@log.Hours.ToString("0.00")</td>
-                <td class="text-break" style="max-width: 22rem;">@log.TasksDone</td>
-                <td>
-                    <partial name="_StatusBadge" model="log.Status" />
-                    @if (!string.IsNullOrWhiteSpace(log.SupervisorRemarks))
-                    {
-                        <div class="text-muted small text-break">@log.SupervisorRemarks</div>
-                    }
-                </td>
-                <td class="text-end text-nowrap">
-                    @if (log.Status == LogStatus.Pending)
-                    {
-                        <form asp-action="Approve" asp-route-id="@log.LogId" method="post" class="d-inline"
-                              onsubmit="return confirm('Approve this log? Approved logs are locked and cannot be edited.');">
-                            <button type="submit" class="btn btn-sm btn-success">Approve</button>
-                        </form>
-                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                data-bs-toggle="modal" data-bs-target="#rejectModal"
-                                data-log-id="@log.LogId"
-                                data-log-label="@log.StudentName, @log.LogDate.ToString("MMM d, yyyy")">
-                            Reject
-                        </button>
-                    }
-                </td>
-            </tr>
-        }
-        @if (!Model.Items.Any())
-        {
-            <tr><td colspan="9" class="text-center text-muted py-4">No logs to show.</td></tr>
-        }
-        </tbody>
-    </table>
-</div>
+                        <tr class="@(l.IsFlagged && l.Status == LogStatus.Pending ? "table-warning" : "")">
+                            <td>@l.LogDate.ToString("ddd, MMM d")</td>
+                            <td>
+                                @l.TimeInLocal.ToString("h:mm tt")
+                                @if (l.IsAdjusted && l.OriginalTimeInLocal is not null)
+                                {
+                                    <div class="small text-muted">was @l.OriginalTimeInLocal.Value.ToString("h:mm tt")</div>
+                                }
+                            </td>
+                            <td>
+                                @(l.TimeOutLocal?.ToString("h:mm tt") ?? "—")
+                                @if (l.IsAdjusted && l.OriginalTimeOutLocal is not null)
+                                {
+                                    <div class="small text-muted">was @l.OriginalTimeOutLocal.Value.ToString("h:mm tt")</div>
+                                }
+                            </td>
+                            <td>@(l.Hours?.ToString("0.00") ?? "—")</td>
+                            <td>
+                                <partial name="_StatusBadge" model="l.Status" />
+                                @if (l.IsFlagged)
+                                {
+                                    <div class="small text-muted">@l.FlagText</div>
+                                }
+                                @if (l.IsAdjusted)
+                                {
+                                    <span class="badge bg-info text-dark">Adjusted</span>
+                                }
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(l.TasksDone) ? "—" : l.TasksDone)</td>
+                            <td>@l.SupervisorRemarks</td>
+                            <td style="min-width: 240px">
+                                @if (l.Status == LogStatus.Pending)
+                                {
+                                    <form asp-action="Approve" asp-route-id="@l.LogId" method="post" class="d-inline">
+                                        <input type="hidden" name="week" value="@weekParam" />
+                                        <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                    </form>
 
-<!-- Reject dialog: a remark is required (E-009) -->
-<div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rejectModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <form asp-action="Reject" method="post" class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title h5" id="rejectModalLabel">Reject time log</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p class="text-muted" id="rejectLogLabel"></p>
-                <input type="hidden" name="LogId" id="rejectLogId" />
-                <label for="rejectRemarks" class="form-label">Reason for rejecting</label>
-                <textarea name="Remarks" id="rejectRemarks" class="form-control" rows="3"
-                          maxlength="300" required></textarea>
-                <div class="form-text">The student will see this and can fix and resubmit the log.</div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-danger">Reject log</button>
-            </div>
-        </form>
-    </div>
-</div>
+                                    <details class="mt-2">
+                                        <summary class="btn btn-sm btn-outline-danger">Reject</summary>
+                                        <form asp-action="Reject" method="post" class="mt-2">
+                                            <input type="hidden" name="LogId" value="@l.LogId" />
+                                            <input type="hidden" name="Week" value="@weekParam" />
+                                            <textarea name="Remarks" class="form-control form-control-sm mb-1" rows="2" maxlength="300" placeholder="Remarks (required)" required></textarea>
+                                            <button type="submit" class="btn btn-sm btn-danger">Reject log</button>
+                                        </form>
+                                    </details>
 
-@section Scripts {
-    <script>
-        var rejectModal = document.getElementById('rejectModal');
-        rejectModal.addEventListener('show.bs.modal', function (event) {
-            var button = event.relatedTarget;
-            document.getElementById('rejectLogId').value = button.getAttribute('data-log-id');
-            document.getElementById('rejectLogLabel').textContent = button.getAttribute('data-log-label');
-            document.getElementById('rejectRemarks').value = '';
-        });
-    </script>
+                                    <details class="mt-2">
+                                        <summary class="btn btn-sm btn-outline-secondary">Adjust times</summary>
+                                        <form asp-action="Adjust" method="post" class="mt-2">
+                                            <input type="hidden" name="LogId" value="@l.LogId" />
+                                            <input type="hidden" name="Week" value="@weekParam" />
+                                            <label class="form-label small mb-0">Time in (Philippine time)</label>
+                                            <input type="datetime-local" name="NewTimeIn" class="form-control form-control-sm mb-1"
+                                                   value="@l.TimeInLocal.ToString("yyyy-MM-ddTHH:mm")" required />
+                                            <label class="form-label small mb-0">Time out (Philippine time)</label>
+                                            <input type="datetime-local" name="NewTimeOut" class="form-control form-control-sm mb-1"
+                                                   value="@(l.TimeOutLocal?.ToString("yyyy-MM-ddTHH:mm"))" required />
+                                            <textarea name="Remarks" class="form-control form-control-sm mb-1" rows="2" maxlength="300" placeholder="Remarks (required)" required></textarea>
+                                            <button type="submit" class="btn btn-sm btn-secondary">Save adjustment</button>
+                                        </form>
+                                    </details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 }

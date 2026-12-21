@@ -1,0 +1,46 @@
+@model OjtMonitoringSystem.ViewModels.TaskEditViewModel
+@{
+    ViewData["Title"] = "Edit tasks done";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3">Edit tasks done</h1>
+
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-warning" role="alert">@error</div>
+        }
+
+        <p class="text-muted">
+            Log for @Model.LogDate.ToString("MMM d, yyyy") &middot; <partial name="_StatusBadge" model="Model.Status" />
+            <br />Time in and time out are recorded by the system and cannot be edited.
+        </p>
+
+        @if (!string.IsNullOrWhiteSpace(Model.SupervisorRemarks))
+        {
+            <div class="alert alert-danger">
+                <strong>Supervisor remarks:</strong> @Model.SupervisorRemarks
+            </div>
+        }
+
+        <form asp-action="EditTasks" asp-route-id="@Model.LogId" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="TasksDone" class="form-label"></label>
+                <textarea asp-for="TasksDone" class="form-control" rows="4" maxlength="500"></textarea>
+                <span asp-validation-for="TasksDone" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

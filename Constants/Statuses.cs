@@ -12,6 +12,7 @@ public static class LogStatus
     public const string Pending = "Pending";
     public const string Approved = "Approved";
     public const string Rejected = "Rejected";
+    public const string Open = "Open";
 }
 
 public static class MoaStatus

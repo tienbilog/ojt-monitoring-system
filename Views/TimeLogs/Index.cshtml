@@ -1,45 +1,63 @@
 @model OjtMonitoringSystem.ViewModels.StudentTimeLogsViewModel
-@using OjtMonitoringSystem.ViewModels
 @{
     ViewData["Title"] = "My time logs";
+    ViewData["AllowEdit"] = true;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-    <div>
-        <h1 class="h3 mb-0">My time logs</h1>
-        @if (Model.HasActivePlacement)
-        {
-            <span class="text-muted small">
-                @Model.PlacementLabel
-                @if (Model.PlacementStart.HasValue && Model.PlacementEnd.HasValue)
-                {
-                    <text> &middot; @Model.PlacementStart.Value.ToString("MMM d, yyyy") to @Model.PlacementEnd.Value.ToString("MMM d, yyyy")</text>
-                }
-            </span>
-        }
-    </div>
+<h1 class="h3 mb-3">My time logs</h1>
 
-    @if (Model.HasActivePlacement)
-    {
-        <a asp-action="Create" class="btn btn-primary">File a time log</a>
-    }
-</div>
+@if (TempData["Success"] is string ok)
+{
+    <div class="alert alert-success" role="alert">@ok</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
 
 @if (!Model.HasActivePlacement)
 {
-    <div class="alert alert-info">
-        You don't have an active placement yet, so you can't file time logs.
-        Please ask your OJT coordinator to assign you to a company and supervisor.
-    </div>
+    <p class="text-muted">You do not have an active placement yet. Ask your coordinator to assign one.</p>
 }
 else
 {
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        <span class="badge text-bg-success fs-6">Approved: @Model.ApprovedHours.ToString("0.00") h</span>
-        <span class="badge text-bg-warning fs-6">Pending: @Model.PendingHours.ToString("0.00") h</span>
-        <span class="badge text-bg-danger fs-6">Rejected: @Model.RejectedHours.ToString("0.00") h</span>
-    </div>
-    <p class="text-muted small">Only approved hours count toward your progress.</p>
+    <p class="text-muted">
+        @Model.PlacementLabel &middot;
+        @Model.PlacementStart.ToString("MMM d, yyyy") to @Model.PlacementEnd.ToString("MMM d, yyyy")
+        &middot; times are shown in Philippine time
+    </p>
 
-    <partial name="_LogsTable" model="new TimeLogTableViewModel { Items = Model.Items, AllowEdit = true }" />
+    <div class="card mb-4">
+        <div class="card-body">
+            @if (Model.OpenLog is { } open)
+            {
+                <h2 class="h5">You are clocked in</h2>
+                <p>Since <strong>@open.TimeInLocal.ToString("MMM d, yyyy h:mm tt")</strong>.</p>
+                @if (open.IsFlagged)
+                {
+                    <div class="alert alert-warning">@open.FlagText</div>
+                }
+                <form asp-action="ClockOut" method="post">
+                    <div class="mb-3">
+                        <label for="tasksDone" class="form-label">Tasks done</label>
+                        <textarea id="tasksDone" name="tasksDone" class="form-control" rows="3" maxlength="500" required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-danger">Clock out</button>
+                </form>
+            }
+            else
+            {
+                <h2 class="h5">You are not clocked in</h2>
+                <form asp-action="ClockIn" method="post">
+                    <button type="submit" class="btn btn-primary" disabled="@Model.HasLogToday">Clock in</button>
+                </form>
+                @if (Model.HasLogToday)
+                {
+                    <div class="form-text">You already have a log for today.</div>
+                }
+            }
+        </div>
+    </div>
+
+    <partial name="_LogsTable" model="Model.Items" />
 }

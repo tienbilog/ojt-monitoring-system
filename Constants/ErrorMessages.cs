@@ -54,10 +54,10 @@ public static class ErrorMessages
     // ---- Review (MS-006) ----
 
     /// <summary>E-009: Supervisor rejected a log without remarks.</summary>
-    public const string RemarksRequiredOnReject = "Remarks are required when rejecting a time log.";
+    public const string RemarksRequiredOnReject = "Remarks are required when rejecting or adjusting a time log.";
 
     /// <summary>E-010: Attempt to edit an Approved log.</summary>
-    public const string ApprovedLogLocked = "This log is already approved and can no longer be edited.";
+    public const string ApprovedLogLocked = "This log is already approved and can no longer be edited or adjusted.";
 
     // ---- Authorization and system ----
 
@@ -74,4 +74,8 @@ public static class ErrorMessages
 
     /// <summary>E-016: 50 companies reached. Keep in sync with the company limit constant.</summary>
     public const string CompanyCapacityReached = "The maximum of 50 companies has been reached.";
+
+    public const string ClockInOutsidePlacement = "You cannot clock in outside your placement period.";   // E-009
+public const string AlreadyClockedIn = "You are already clocked in. Please clock out first.";          // E-014
+public const string NotClockedIn = "You are not clocked in.";                                       // E-015
 }

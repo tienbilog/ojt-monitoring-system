@@ -1,32 +1,27 @@
 @model OjtMonitoringSystem.ViewModels.CoordinatorStudentLogsViewModel
-@using OjtMonitoringSystem.ViewModels
 @{
-    ViewData["Title"] = "Time logs: " + Model.StudentName;
+    ViewData["Title"] = "Student time logs";
+    ViewData["AllowEdit"] = false;
 }
 
-<div class="mb-3">
-    <a asp-controller="Dashboard" asp-action="Coordinator" class="small">&larr; Back to dashboard</a>
-</div>
+<h1 class="h3 mb-3">Time logs: @Model.StudentName</h1>
 
-<div class="d-flex flex-wrap justify-content-between align-items-start mb-3 gap-2">
-    <div>
-        <h1 class="h3 mb-0">@Model.StudentName</h1>
-        <div class="text-muted">
-            @if (!string.IsNullOrEmpty(Model.StudentNumber)) { <span>@Model.StudentNumber &middot; </span> }
-            @Model.CompanyName &middot; Supervisor: @Model.SupervisorName
-        </div>
-        <div class="text-muted small">
-            @Model.PlacementStart.ToString("MMM d, yyyy") to @Model.PlacementEnd.ToString("MMM d, yyyy")
-            &middot; Required: @Model.RequiredHours.ToString("0.#") h
-            &middot; Placement: @Model.PlacementStatus
-        </div>
-    </div>
-    <span class="badge text-bg-secondary">Read-only</span>
-</div>
+<dl class="row">
+    <dt class="col-sm-3">Student number</dt>
+    <dd class="col-sm-9">@(Model.StudentNumber ?? "—")</dd>
+    <dt class="col-sm-3">Company</dt>
+    <dd class="col-sm-9">@Model.CompanyName</dd>
+    <dt class="col-sm-3">Supervisor</dt>
+    <dd class="col-sm-9">@Model.SupervisorName</dd>
+    <dt class="col-sm-3">Placement</dt>
+    <dd class="col-sm-9">
+        @Model.PlacementStart.ToString("MMM d, yyyy") to @Model.PlacementEnd.ToString("MMM d, yyyy")
+        &middot; @Model.PlacementStatus &middot; @Model.RequiredHours.ToString("0.#") required hours
+    </dd>
+</dl>
 
-<div class="d-flex flex-wrap gap-2 mb-3">
-    <span class="badge text-bg-success fs-6">Approved: @Model.ApprovedHours.ToString("0.00") h</span>
-    <span class="badge text-bg-warning fs-6">Pending: @Model.PendingHours.ToString("0.00") h</span>
-</div>
+<p class="text-muted">Read-only. Times are shown in Philippine time.</p>
 
-<partial name="_LogsTable" model="new TimeLogTableViewModel { Items = Model.Items, AllowEdit = false }" />
+<partial name="_LogsTable" model="Model.Items" />
+
+<a asp-controller="Monitoring" asp-action="Index" class="btn btn-outline-secondary">Back to monitoring</a>

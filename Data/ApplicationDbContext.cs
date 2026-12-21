@@ -61,22 +61,22 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             });
         });
 
-        // ---- TimeLog ----
+                // ---- TimeLog ----
         b.Entity<TimeLog>(e =>
         {
             e.HasOne(l => l.Placement).WithMany(p => p.TimeLogs)
                 .HasForeignKey(l => l.PlacementId).OnDelete(DeleteBehavior.Restrict);
 
-            e.HasIndex(l => new { l.PlacementId, l.LogDate }).IsUnique();   // E-007
+            e.HasIndex(l => new { l.PlacementId, l.LogDate }).IsUnique();   // E-005: one log per day
 
-            e.Property(l => l.Status).HasDefaultValue(LogStatus.Pending);
+            e.Property(l => l.Status).HasDefaultValue(LogStatus.Open);
             e.Property(l => l.BreakMinutes).HasDefaultValue(AppLimits.DefaultBreakMinutes);
 
             if (useChecks) e.ToTable(t =>
             {
-                t.HasCheckConstraint("CK_TimeLog_TimeOrder", "[TimeOut] > [TimeIn]");
+                t.HasCheckConstraint("CK_TimeLog_TimeOrder", "[TimeOut] IS NULL OR [TimeOut] > [TimeIn]");
                 t.HasCheckConstraint("CK_TimeLog_Break", "[BreakMinutes] >= 0");
-                t.HasCheckConstraint("CK_TimeLog_Hours", "[Hours] > 0 AND [Hours] <= 12");
+                t.HasCheckConstraint("CK_TimeLog_Hours", "[Hours] IS NULL OR ([Hours] >= 0 AND [Hours] <= 24)");
             });
         });
 
