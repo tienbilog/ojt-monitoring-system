@@ -7,7 +7,6 @@
     <li class="nav-item">
         <a class="nav-link @Active("Dashboard")" asp-controller="Dashboard" asp-action="Coordinator">Dashboard</a>
     </li>
-    @* ---- Add your own links below, one <li> each. Do not edit other members' lines. ---- *@
     <li class="nav-item">
         <a class="nav-link @Active("Accounts")" asp-controller="Accounts" asp-action="Index">Accounts</a>
     </li>
@@ -23,10 +22,6 @@
     </li>
 
     @* Member C: Time logs (read-only) *@
-    @* Member D: Monitoring is the Dashboard; Export CSV, Evaluations *@
-    <li class="nav-item">
-        <a class="nav-link @Active("Monitoring")" asp-controller="Monitoring" asp-action="Index">Monitoring</a>
-    </li>
     <li class="nav-item">
         <a class="nav-link @Active("Evaluations")" asp-controller="Evaluations" asp-action="Index">Evaluations</a>
     </li>
