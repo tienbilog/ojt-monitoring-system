@@ -40,11 +40,15 @@ else
                             }
                         </td>
                         <td class="text-end">
-                            @* Evaluation is only available once the placement is Completed *@
-                            @if (row.Status == "Completed")
+                            @* Evaluation is only available once the placement is Completed and not yet evaluated *@
+                            @if (row.Status == "Completed" && !row.HasEvaluation)
                             {
                                 <a asp-controller="Evaluations" asp-action="Create" asp-route-placementId="@row.PlacementId"
                                    class="btn btn-sm btn-outline-primary">Evaluate</a>
+                            }
+                            else if (row.HasEvaluation)
+                            {
+                                <span class="text-muted">Evaluated</span>
                             }
                         </td>
                     </tr>

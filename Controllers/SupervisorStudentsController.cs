@@ -30,6 +30,11 @@ public class SupervisorStudentsController : Controller
             .Select(p => p.PlacementId)
             .ToListAsync();
 
+        var evaluatedIds = await _db.Evaluations
+            .Where(e => placementIds.Contains(e.PlacementId))
+            .Select(e => e.PlacementId)
+            .ToListAsync();
+
         var allRows = await _query.GetRowsAsync(null, null, null);
         var myRows = allRows
             .Where(r => placementIds.Contains(r.PlacementId))
@@ -46,7 +51,8 @@ public class SupervisorStudentsController : Controller
                 ApprovedHours = r.ApprovedHours,
                 RemainingHours = r.RemainingHours,
                 PercentComplete = r.PercentComplete,
-                IsBehindSchedule = r.IsBehindSchedule
+                IsBehindSchedule = r.IsBehindSchedule,
+                HasEvaluation = evaluatedIds.Contains(r.PlacementId)
             })
             .ToList();
 
