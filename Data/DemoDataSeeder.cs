@@ -39,6 +39,10 @@ public static class DemoDataSeeder
         db.Companies.AddRange(c1, c2, c3);
         await db.SaveChangesAsync();
 
+        sup1.CompanyId = c1.CompanyId;
+        sup2.CompanyId = c2.CompanyId;
+        await db.SaveChangesAsync();
+
         var today = PhilippineTime.Today;
 
         // 4. Placements
@@ -68,7 +72,7 @@ public static class DemoDataSeeder
         {
             StudentId = students[2].Id,
             SupervisorId = sup1.Id,
-            CompanyId = c2.CompanyId,
+            CompanyId = c1.CompanyId,
             StartDate = today.AddDays(-10),
             EndDate = today.AddDays(50),
             RequiredHours = 300,
@@ -90,7 +94,7 @@ public static class DemoDataSeeder
         {
             StudentId = students[4].Id,
             SupervisorId = sup2.Id,
-            CompanyId = c3.CompanyId,
+            CompanyId = c2.CompanyId,
             StartDate = today.AddDays(-10),
             EndDate = today.AddDays(50),
             RequiredHours = 300,
@@ -101,7 +105,7 @@ public static class DemoDataSeeder
         {
             StudentId = students[5].Id,
             SupervisorId = sup2.Id,
-            CompanyId = c3.CompanyId,
+            CompanyId = c2.CompanyId,
             StartDate = today.AddDays(-10),
             EndDate = today.AddDays(50),
             RequiredHours = 300,
@@ -172,7 +176,8 @@ public static class DemoDataSeeder
             Summary = "First week orientation and setup.",
             LearningsAndChallenges = "Learned the team workflow; challenge was environment setup.",
             SupervisorComment = "Good start. Keep it up.",
-            SubmittedAt = pCompleted.StartDate.AddDays(5)
+            SubmittedAt = pCompleted.StartDate.AddDays(5),
+            ReviewedAt = pCompleted.StartDate.AddDays(6)
         });
         await db.SaveChangesAsync();
 

@@ -31,20 +31,8 @@ public static class ErrorMessages
 
     // ---- Time logs (MS-005) ----
 
-    /// <summary>E-005: Time out is earlier than or equal to time in.</summary>
-    public const string TimeOutNotAfterTimeIn = "Time out must be later than time in.";
-
-    /// <summary>E-006: Log date is in the future.</summary>
-    public const string FutureLogDate = "You cannot file a time log for a future date.";
-
-    /// <summary>E-007: A log already exists for that date and placement.</summary>
+    /// <summary>E-005: A log already exists for that date and placement.</summary>
     public const string DuplicateLogDate = "A time log for this date already exists.";
-
-    /// <summary>E-011: Net hours above 12.</summary>
-    public const string DailyHoursExceeded = "Daily hours cannot exceed 12.";
-
-    /// <summary>E-012: Log date is outside the placement start and end dates.</summary>
-    public const string LogDateOutsidePlacement = "The log date is outside your placement period.";
 
     // ---- Placements (MS-003) ----
 

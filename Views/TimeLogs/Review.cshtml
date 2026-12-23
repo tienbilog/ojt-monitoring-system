@@ -7,15 +7,6 @@
 
 <h1 class="h3 mb-3">Weekly review</h1>
 
-@if (TempData["Success"] is string ok)
-{
-    <div class="alert alert-success" role="alert">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger" role="alert">@error</div>
-}
-
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <a class="btn btn-outline-secondary btn-sm" asp-action="Review" asp-route-week="@Model.PrevWeek.ToString("yyyy-MM-dd")">&laquo; Previous week</a>
     <strong>@Model.WeekStart.ToString("MMM d") &ndash; @Model.WeekEnd.ToString("MMM d, yyyy")</strong>

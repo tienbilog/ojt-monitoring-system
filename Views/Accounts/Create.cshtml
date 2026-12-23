@@ -33,6 +33,14 @@
                 <span asp-validation-for="Email" class="text-danger"></span>
             </div>
 
+            <div class="mb-3" id="supervisorFields">
+                <label asp-for="CompanyId" class="form-label"></label>
+                <select asp-for="CompanyId" asp-items="ViewBag.Companies" class="form-select">
+                    <option value="">Select a company</option>
+                </select>
+                <span asp-validation-for="CompanyId" class="text-danger"></span>
+            </div>
+
             <div id="studentFields">
                 <div class="mb-3">
                     <label asp-for="StudentNumber" class="form-label"></label>
@@ -62,7 +70,11 @@
         (function () {
             var role = document.getElementById('roleSelect');
             var fields = document.getElementById('studentFields');
-            function toggle() { fields.style.display = role.value === '@Roles.Student' ? '' : 'none'; }
+            function toggle() {
+                fields.style.display = role.value === '@Roles.Student' ? '' : 'none';
+                document.getElementById('supervisorFields').style.display =
+                    role.value === '@Roles.Supervisor' ? '' : 'none';
+            }
             role.addEventListener('change', toggle);
             toggle();
         })();

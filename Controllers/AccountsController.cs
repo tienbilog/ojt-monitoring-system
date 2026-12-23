@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
+using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.Services;
 using OjtMonitoringSystem.ViewModels;
@@ -15,11 +17,18 @@ namespace OjtMonitoringSystem.Controllers;
 public class AccountsController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ApplicationDbContext _db;
 
-    public AccountsController(UserManager<ApplicationUser> userManager)
+    public AccountsController(UserManager<ApplicationUser> userManager,
+        ApplicationDbContext db)
     {
         _userManager = userManager;
+        _db = db;
     }
+
+    private async Task LoadCompaniesAsync() =>
+        ViewBag.Companies = new SelectList(
+            await _db.Companies.OrderBy(c => c.Name).ToListAsync(), "CompanyId", "Name");
 
     // ---------- List ----------
 
@@ -61,11 +70,16 @@ public class AccountsController : Controller
     // ---------- Create ----------
 
     [HttpGet]
-    public IActionResult Create() => View(new CreateAccountViewModel());
+    public async Task<IActionResult> Create()
+    {
+        await LoadCompaniesAsync();
+        return View(new CreateAccountViewModel());
+    }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateAccountViewModel model)
     {
+        await LoadCompaniesAsync();
         model.FullName = model.FullName?.Trim() ?? string.Empty;
         model.Email = model.Email?.Trim() ?? string.Empty;
         model.StudentNumber = NullIfBlank(model.StudentNumber);
@@ -77,6 +91,9 @@ public class AccountsController : Controller
 
         if (isStudent && model.StudentNumber is null)
             ModelState.AddModelError(nameof(model.StudentNumber), ErrorMessages.Required("Student number"));
+
+        if (!isStudent && !await _db.Companies.AnyAsync(c => c.CompanyId == model.CompanyId))
+            ModelState.AddModelError(nameof(model.CompanyId), "Please select a company.");
 
         if (!ModelState.IsValid) return View(model);
 
@@ -106,6 +123,7 @@ public class AccountsController : Controller
             FullName = model.FullName,
             StudentNumber = isStudent ? model.StudentNumber : null,
             Program = isStudent ? model.Program : null,
+            CompanyId = isStudent ? null : model.CompanyId,
             IsActive = true,
             MustChangePassword = true
         };
@@ -152,6 +170,7 @@ public class AccountsController : Controller
     {
         var (user, isStudent) = await FindManagedAsync(id);
         if (user is null) return NotFound();
+        await LoadCompaniesAsync();
 
         return View(new EditAccountViewModel
         {
@@ -161,7 +180,8 @@ public class AccountsController : Controller
             FullName = user.FullName,
             Email = user.Email ?? string.Empty,
             StudentNumber = user.StudentNumber,
-            Program = user.Program
+            Program = user.Program,
+            CompanyId = user.CompanyId
         });
     }
 
@@ -170,6 +190,7 @@ public class AccountsController : Controller
     {
         var (user, isStudent) = await FindManagedAsync(model.Id);
         if (user is null) return NotFound();
+        await LoadCompaniesAsync();
 
         model.IsStudent = isStudent;
         model.RoleName = isStudent ? Roles.Student : Roles.Supervisor;
@@ -194,6 +215,16 @@ public class AccountsController : Controller
         if (isStudent && await StudentNumberTakenAsync(model.StudentNumber!, user.Id))
             ModelState.AddModelError(nameof(model.StudentNumber), "This student number is already registered.");
 
+        if (!isStudent)
+        {
+            if (!await _db.Companies.AnyAsync(c => c.CompanyId == model.CompanyId))
+                ModelState.AddModelError(nameof(model.CompanyId), "Please select a company.");
+            else if (await _db.Placements.AnyAsync(p => p.SupervisorId == user.Id
+                     && p.Status == PlacementStatus.Active && p.CompanyId != model.CompanyId))
+                ModelState.AddModelError(nameof(model.CompanyId),
+                    "This supervisor has active interns at another company.");
+        }
+
         if (!ModelState.IsValid) return View(model);
 
         if (emailChanged)
@@ -203,6 +234,8 @@ public class AccountsController : Controller
         }
 
         user.FullName = model.FullName;
+        if (!isStudent) user.CompanyId = model.CompanyId;
+
         if (isStudent)
         {
             user.StudentNumber = model.StudentNumber;

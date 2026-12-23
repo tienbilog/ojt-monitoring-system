@@ -27,6 +27,7 @@ public class WeeklyReportViewModel
 
     // Shown to the student, but they cannot change it
     public string? SupervisorComment { get; set; }
+    public DateTime? ReviewedAt { get; set; }
     public DateTime? SubmittedAt { get; set; }
 
     // Call in the controller. Returns true if the date is a Monday.
@@ -41,7 +42,7 @@ public class WeeklyReportViewModel
     // True once the supervisor has commented. The student can no longer edit.
     public bool IsLocked()
     {
-        return !string.IsNullOrWhiteSpace(SupervisorComment);
+        return ReviewedAt != null;
     }
 }
 
@@ -62,10 +63,9 @@ public class WeeklyReportReviewViewModel
 
     public string? LearningsAndChallenges { get; set; }
 
-    [Required(ErrorMessage = "Comment is required.")]
     [MaxLength(500)]
     [Display(Name = "Supervisor comment")]
-    public string SupervisorComment { get; set; } = "";
+    public string? SupervisorComment { get; set; } = "";
 }
 
 // One row in the report list (coordinator and supervisor, read-only)

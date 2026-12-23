@@ -6,15 +6,6 @@
 
 <h1 class="h3 mb-3">My time logs</h1>
 
-@if (TempData["Success"] is string ok)
-{
-    <div class="alert alert-success" role="alert">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger" role="alert">@error</div>
-}
-
 @if (!Model.HasActivePlacement)
 {
     <p class="text-muted">You do not have an active placement yet. Ask your coordinator to assign one.</p>

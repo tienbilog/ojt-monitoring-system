@@ -254,6 +254,11 @@ public class PlacementsController : Controller
                 ModelState.AddModelError("CompanyId", "Please select a valid company.");
             }
         }
+
+        var supervisor = await _userManager.FindByIdAsync(model.SupervisorId ?? "");
+        if (supervisor != null && supervisor.CompanyId != model.CompanyId)
+            ModelState.AddModelError("SupervisorId",
+                "This supervisor does not work at the selected company.");
     }
 
     // Fills the three dropdown lists from the database.

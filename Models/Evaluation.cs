@@ -18,6 +18,7 @@ public class Evaluation
     [Column(TypeName = "decimal(3,2)")] public decimal AverageScore { get; set; }
 
     [MaxLength(500)] public string? Comments { get; set; }
+    public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
 
     public Placement Placement { get; set; } = null!;
 }

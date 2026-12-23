@@ -48,6 +48,9 @@ public class CreateAccountViewModel
     [MaxLength(50)]
     [Display(Name = "Program")]
     public string? Program { get; set; }
+
+    [Display(Name = "Company")]
+    public int? CompanyId { get; set; }
 }
 
 public class EditAccountViewModel
@@ -74,6 +77,9 @@ public class EditAccountViewModel
     [MaxLength(50)]
     [Display(Name = "Program")]
     public string? Program { get; set; }
+
+    [Display(Name = "Company")]
+    public int? CompanyId { get; set; }
 }
 
 public class AccountCreatedViewModel

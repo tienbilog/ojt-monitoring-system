@@ -16,6 +16,11 @@ public class HoursSummaryQuery : IHoursSummaryQuery
 
     public async Task<List<HoursSummaryRow>> GetRowsAsync(int? companyId = null, string? status = null, string? search = null)
     {
+        var open = await _db.TimeLogs.Where(l => l.Status == LogStatus.Open).ToListAsync();
+        foreach (var log in open)
+            TimeLogCalculator.ApplyPageLoadChecks(log, DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+
         var query = _db.Placements
             .Include(p => p.Student)
             .Include(p => p.Company)

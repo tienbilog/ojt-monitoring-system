@@ -17,6 +17,9 @@ public class ApplicationUser : IdentityUser
     public bool IsActive { get; set; } = true;
     public bool MustChangePassword { get; set; } = true;
 
+    public int? CompanyId { get; set; }
+    public Company? Company { get; set; }
+
     public ICollection<Placement> StudentPlacements { get; set; } = new List<Placement>();
     public ICollection<Placement> SupervisorPlacements { get; set; } = new List<Placement>();
 }

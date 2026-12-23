@@ -143,7 +143,7 @@ public class WeeklyReportsController : Controller
         }
 
         // Once the supervisor has commented, the student cannot edit
-        if (!string.IsNullOrWhiteSpace(report.SupervisorComment))
+        if (report.ReviewedAt != null)
         {
             return Forbid();
         }
@@ -173,7 +173,7 @@ public class WeeklyReportsController : Controller
             return Forbid();
         }
 
-        if (!string.IsNullOrWhiteSpace(report.SupervisorComment))
+        if (report.ReviewedAt != null)
         {
             return Forbid();
         }
@@ -268,6 +268,7 @@ public class WeeklyReportsController : Controller
         }
 
         report.SupervisorComment = model.SupervisorComment;
+        report.ReviewedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
         return RedirectToAction("Reviews");
@@ -316,6 +317,7 @@ public class WeeklyReportsController : Controller
         model.LearningsAndChallenges = report.LearningsAndChallenges;
         model.SupervisorComment = report.SupervisorComment;
         model.SubmittedAt = report.SubmittedAt;
+        model.ReviewedAt = report.ReviewedAt;
         return model;
     }
 
@@ -345,7 +347,7 @@ public class WeeklyReportsController : Controller
                 WeekStartDate = r.WeekStartDate,
                 SubmittedAt = r.SubmittedAt,
                 // reviewed = a supervisor comment is saved
-                IsReviewed = r.SupervisorComment != null && r.SupervisorComment != ""
+                IsReviewed = r.ReviewedAt != null
             })
             .ToListAsync();
 

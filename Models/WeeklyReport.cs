@@ -18,6 +18,7 @@ public class WeeklyReport
     [MaxLength(500)]  public string? SupervisorComment { get; set; }
 
     public DateTime SubmittedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReviewedAt { get; set; }
 
     public Placement Placement { get; set; } = null!;
 }

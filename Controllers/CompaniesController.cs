@@ -31,8 +31,8 @@ public class CompaniesController : Controller
     if (User.IsInRole(Roles.Supervisor))
     {
         string userId = User.GetUserId() ?? "";
-        query = query.Where(c => c.Placements.Any(p => p.SupervisorId == userId));
-    }
+            query = query.Where(c => _db.Users.Any(u => u.Id == userId && u.CompanyId == c.CompanyId));
+        }
 
     List<CompanyListItem> items = await query
         .OrderBy(c => c.Name)
