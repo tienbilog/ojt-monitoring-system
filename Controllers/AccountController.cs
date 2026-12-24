@@ -6,8 +6,6 @@ using OjtMonitoringSystem.Models;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
-
-// MS-001 / US-001. Owner: Member A.
 public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
@@ -40,8 +38,7 @@ public class AccountController : Controller
 
         var user = await _userManager.FindByEmailAsync(model.Email);
 
-        // Unknown email and deactivated accounts get the same generic message (E-001):
-        // never reveal which part was wrong.
+        // Unknown email and deactivated accounts get the same generic message 
         if (user is null || !user.IsActive)
         {
             ModelState.AddModelError(string.Empty, ErrorMessages.InvalidCredentials);
