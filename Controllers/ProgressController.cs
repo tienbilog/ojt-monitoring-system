@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using OjtMonitoringSystem.Constants;
-using OjtMonitoringSystem.Data;
 using OjtMonitoringSystem.Extensions;
 using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
@@ -12,12 +10,12 @@ namespace OjtMonitoringSystem.Controllers;
 [Authorize(Roles = Roles.Student)]
 public class ProgressController : Controller
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IPlacementService _placements;
     private readonly IHoursSummaryQuery _query;
 
-    public ProgressController(ApplicationDbContext db, IHoursSummaryQuery query)
+    public ProgressController(IPlacementService placements, IHoursSummaryQuery query)
     {
-        _db = db;
+        _placements = placements;
         _query = query;
     }
 
@@ -26,8 +24,8 @@ public class ProgressController : Controller
         var model = new StudentProgressViewModel();
         var userId = User.GetUserId();
 
-        var placement = await _db.Placements
-            .FirstOrDefaultAsync(p => p.StudentId == userId);
+        // Active placement first, otherwise the latest Completed one. Never a Cancelled one.
+        var placement = await _placements.GetStudentViewPlacementAsync(userId ?? "");
 
         if (placement == null)
         {

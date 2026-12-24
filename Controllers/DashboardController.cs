@@ -16,8 +16,11 @@ public class DashboardController : Controller
     private readonly ApplicationDbContext _db;
     private readonly IHoursSummaryQuery _query;
 
-    public DashboardController(ApplicationDbContext db, IHoursSummaryQuery query)
+    private readonly IPlacementService _placements;
+
+    public DashboardController(ApplicationDbContext db, IHoursSummaryQuery query, IPlacementService placements)
     {
+        _placements = placements;
         _db = db;
         _query = query;
     }
@@ -64,8 +67,8 @@ public class DashboardController : Controller
         var model = new StudentProgressViewModel();
         var userId = User.GetUserId();
 
-        var placement = await _db.Placements
-            .FirstOrDefaultAsync(p => p.StudentId == userId);
+        // Active placement first, otherwise the latest Completed one. Never a Cancelled one.
+        var placement = await _placements.GetStudentViewPlacementAsync(userId ?? "");
 
         if (placement == null)
         {

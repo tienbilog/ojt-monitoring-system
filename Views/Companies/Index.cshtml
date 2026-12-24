@@ -1,14 +1,22 @@
 @model OjtMonitoringSystem.ViewModels.CompaniesIndexViewModel
 @{
     ViewData["Title"] = "Companies";
+    // Only the coordinator can add or edit companies.
+    var canManage = User.IsInRole(OjtMonitoringSystem.Constants.Roles.Coordinator);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
         <h1 class="h3 mb-0">Companies</h1>
-        <span class="text-muted small">Companies: @Model.Items.Count / @Model.MaxCompanies</span>
+        @if (canManage)
+        {
+            <span class="text-muted small">Companies: @Model.Items.Count / @Model.MaxCompanies</span>
+        }
     </div>
-    <a asp-action="Create" class="btn btn-primary">Add company</a>
+    @if (canManage)
+    {
+        <a asp-action="Create" class="btn btn-primary">Add company</a>
+    }
 </div>
 
 <div class="table-responsive">
@@ -39,13 +47,16 @@
                 <td><partial name="_MoaBadge" model="c.MoaStatus" /></td>
                 <td class="text-end">@c.ActiveInterns</td>
                 <td class="text-end">
-                    <a asp-action="Edit" asp-route-id="@c.CompanyId" class="btn btn-sm btn-outline-primary">Edit</a>
+                    @if (canManage)
+                    {
+                        <a asp-action="Edit" asp-route-id="@c.CompanyId" class="btn btn-sm btn-outline-primary">Edit</a>
+                    }
                 </td>
             </tr>
         }
         @if (!Model.Items.Any())
         {
-            <tr><td colspan="6" class="text-center text-muted py-4">No companies yet. Add the first one.</td></tr>
+            <tr><td colspan="6" class="text-center text-muted py-4">@(canManage ? "No companies yet. Add the first one." : "No company is assigned to you yet.")</td></tr>
         }
         </tbody>
     </table>
