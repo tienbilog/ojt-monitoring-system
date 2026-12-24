@@ -31,6 +31,24 @@ public class PlacementService : IPlacementService
         return placement;
     }
 
+    // The placement a student can still see and report on: the Active one,
+    // otherwise the latest Completed one. Cancelled placements are never returned.
+    public async Task<Placement?> GetStudentViewPlacementAsync(string studentId)
+    {
+        Placement? active = await GetActivePlacementForStudentAsync(studentId);
+        if (active != null)
+        {
+            return active;
+        }
+
+        return await _db.Placements
+            .Include(p => p.Company)
+            .Include(p => p.Supervisor)
+            .Where(p => p.StudentId == studentId && p.Status == PlacementStatus.Completed)
+            .OrderByDescending(p => p.EndDate)
+            .FirstOrDefaultAsync();
+    }
+
     // Every placement assigned to this supervisor (Active, Completed and Cancelled).
     // Filter by Status on your side if you only want some of them.
     public async Task<List<Placement>> GetPlacementsForSupervisorAsync(string supervisorId)

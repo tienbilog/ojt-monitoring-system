@@ -6,7 +6,7 @@
 
 <h1 class="h3 mb-3">My time logs</h1>
 
-@if (!Model.HasActivePlacement)
+@if (!Model.HasPlacement)
 {
     <p class="text-muted">You do not have an active placement yet. Ask your coordinator to assign one.</p>
 }
@@ -18,37 +18,45 @@ else
         &middot; times are shown in Philippine time
     </p>
 
-    <div class="card mb-4">
-        <div class="card-body">
-            @if (Model.OpenLog is { } open)
-            {
-                <h2 class="h5">You are clocked in</h2>
-                <p>Since <strong>@open.TimeInLocal.ToString("MMM d, yyyy h:mm tt")</strong>.</p>
-                @if (open.IsFlagged)
+    @if (Model.IsCompleted)
+    {
+        <div class="alert alert-info">Your OJT is completed. You can still view your logs, but you can no longer clock in.</div>
+    }
+
+    @if (!Model.IsCompleted || Model.OpenLog is not null)
+    {
+        <div class="card mb-4">
+            <div class="card-body">
+                @if (Model.OpenLog is { } open)
                 {
-                    <div class="alert alert-warning">@open.FlagText</div>
+                    <h2 class="h5">You are clocked in</h2>
+                    <p>Since <strong>@open.TimeInLocal.ToString("MMM d, yyyy h:mm tt")</strong>.</p>
+                    @if (open.IsFlagged)
+                    {
+                        <div class="alert alert-warning">@open.FlagText</div>
+                    }
+                    <form asp-action="ClockOut" method="post">
+                        <div class="mb-3">
+                            <label for="tasksDone" class="form-label">Tasks done</label>
+                            <textarea id="tasksDone" name="tasksDone" class="form-control" rows="3" maxlength="500" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-danger">Clock out</button>
+                    </form>
                 }
-                <form asp-action="ClockOut" method="post">
-                    <div class="mb-3">
-                        <label for="tasksDone" class="form-label">Tasks done</label>
-                        <textarea id="tasksDone" name="tasksDone" class="form-control" rows="3" maxlength="500" required></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-danger">Clock out</button>
-                </form>
-            }
-            else
-            {
-                <h2 class="h5">You are not clocked in</h2>
-                <form asp-action="ClockIn" method="post">
-                    <button type="submit" class="btn btn-primary" disabled="@Model.HasLogToday">Clock in</button>
-                </form>
-                @if (Model.HasLogToday)
+                else
                 {
-                    <div class="form-text">You already have a log for today.</div>
+                    <h2 class="h5">You are not clocked in</h2>
+                    <form asp-action="ClockIn" method="post">
+                        <button type="submit" class="btn btn-primary" disabled="@Model.HasLogToday">Clock in</button>
+                    </form>
+                    @if (Model.HasLogToday)
+                    {
+                        <div class="form-text">You already have a log for today.</div>
+                    }
                 }
-            }
+            </div>
         </div>
-    </div>
+    }
 
     <partial name="_LogsTable" model="Model.Items" />
 }

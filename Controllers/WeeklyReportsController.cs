@@ -57,10 +57,10 @@ public class WeeklyReportsController : Controller
     {
         string userId = User.GetUserId() ?? "";
 
-        Placement? placement = await _placementService.GetActivePlacementForStudentAsync(userId);
+        Placement? placement = await _placementService.GetStudentViewPlacementAsync(userId);
         if (placement == null)
         {
-            TempData["Message"] = "You need an active placement before you can submit a report.";
+            TempData["Message"] = "You need an active or completed placement before you can submit a report.";
             return RedirectToAction("Index");
         }
 
@@ -81,10 +81,10 @@ public class WeeklyReportsController : Controller
         string userId = User.GetUserId() ?? "";
 
         // The placement comes from the logged-in student, never from the form
-        Placement? placement = await _placementService.GetActivePlacementForStudentAsync(userId);
+        Placement? placement = await _placementService.GetStudentViewPlacementAsync(userId);
         if (placement == null)
         {
-            TempData["Message"] = "You need an active placement before you can submit a report.";
+            TempData["Message"] = "You need an active or completed placement before you can submit a report.";
             return RedirectToAction("Index");
         }
 

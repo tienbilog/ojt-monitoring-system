@@ -46,7 +46,8 @@ public class ReviewLogItem : TimeLogListItem
 
 public class StudentTimeLogsViewModel
 {
-    public bool HasActivePlacement { get; set; }
+    public bool HasPlacement { get; set; }
+    public bool IsCompleted { get; set; }
     public string? PlacementLabel { get; set; }
     public DateTime PlacementStart { get; set; }
     public DateTime PlacementEnd { get; set; }

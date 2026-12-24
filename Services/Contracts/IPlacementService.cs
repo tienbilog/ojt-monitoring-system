@@ -6,6 +6,7 @@ namespace OjtMonitoringSystem.Services.Contracts;
 public interface IPlacementService
 {
     Task<Placement?> GetActivePlacementForStudentAsync(string studentId);
+    Task<Placement?> GetStudentViewPlacementAsync(string studentId);
     Task<List<Placement>> GetPlacementsForSupervisorAsync(string supervisorId);
     Task<bool> SupervisorOwnsPlacementAsync(string supervisorId, int placementId);
 }

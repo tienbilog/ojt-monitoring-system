@@ -22,8 +22,11 @@ public class TimeLogsController : Controller
     private readonly ApplicationDbContext _db;
     private readonly IProgressService _progress;
 
-    public TimeLogsController(ApplicationDbContext db, IProgressService progress)
+    private readonly IPlacementService _placements;
+
+    public TimeLogsController(ApplicationDbContext db, IProgressService progress, IPlacementService placements)
     {
+        _placements = placements;
         _db = db;
         _progress = progress;
     }
@@ -36,9 +39,10 @@ public class TimeLogsController : Controller
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        var placement = await GetActivePlacementAsync(User.GetUserId());
+        // Completed students can still view their logs.
+        var placement = await _placements.GetStudentViewPlacementAsync(User.GetUserId() ?? "");
         if (placement is null)
-            return View(new StudentTimeLogsViewModel { HasActivePlacement = false });
+            return View(new StudentTimeLogsViewModel { HasPlacement = false });
 
         // FSD 8.1: the free host has no scheduler, so the 12h flag and the 24h auto-close run on page load.
         await ApplyPageLoadChecksAsync(l => l.PlacementId == placement.PlacementId);
@@ -49,7 +53,8 @@ public class TimeLogsController : Controller
 
         return View(new StudentTimeLogsViewModel
         {
-            HasActivePlacement = true,
+            HasPlacement = true,
+            IsCompleted = placement.Status == PlacementStatus.Completed,
             PlacementLabel = await GetCompanyNameAsync(placement.CompanyId),
             PlacementStart = placement.StartDate,
             PlacementEnd = placement.EndDate,
@@ -112,11 +117,12 @@ public class TimeLogsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ClockOut(string? tasksDone)
     {
-        var placement = await GetActivePlacementAsync(User.GetUserId());
-        var log = placement is null
-            ? null
-            : await _db.TimeLogs.FirstOrDefaultAsync(l =>
-                l.PlacementId == placement.PlacementId && l.Status == LogStatus.Open);
+        // Look up the open log itself: the placement may have been Completed while the student was clocked in.
+        var userId = User.GetUserId();
+        var log = await _db.TimeLogs.FirstOrDefaultAsync(l =>
+            l.Placement.StudentId == userId
+            && l.Placement.Status != PlacementStatus.Cancelled
+            && l.Status == LogStatus.Open);
 
         if (log is null)
         {
