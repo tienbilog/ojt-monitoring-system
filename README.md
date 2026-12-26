@@ -1,36 +1,59 @@
 # OJT Monitoring System
 
-ASP.NET Core MVC (.NET 10), C#, EF Core, ASP.NET Core Identity. The local demo uses SQLite; the FSD target is SQL Server.
+ASP.NET Core MVC (.NET 10), C#, EF Core, ASP.NET Core Identity. It runs locally with SQLite by default; SQL Server can be selected in settings.
 
 ## Run it
 1. Install the .NET 10 SDK.
 2. `dotnet dev-certs https --trust` (once)
-3. `dotnet run`
+3. `dotnet run` (or open `OjtMonitoringSystem.slnx` in Visual Studio and press F5)
 
 The first run creates `ojt.db` (git-ignored), builds the tables from the entity classes and seeds the three roles and one Coordinator.
 There are no migrations. **If an entity class changes, stop the app, delete `ojt.db` and run again.**
 
 ## Sample data
-Off by default, so a fresh database is clean. To start with demo supervisors, students, companies, placements and logs:
+On in Development (`Seed:DemoData` is `true` in `appsettings.Development.json`). A fresh database gets 10 companies, 10 supervisors, 50 students and their placements, five students per supervisor. Set it to `false` for a database with only the Coordinator.
 
-```bash
-Seed__DemoData=true dotnet run
-```
+Sample data is added only to a database that has no companies yet. To reset, stop the app, delete `ojt.db` (and `ojt.db-shm`, `ojt.db-wal`) and run again.
 
 ## Dev logins (demo only, remove before any real deployment)
-| Role | Email | Password |
-|---|---|---|
-| Coordinator | coordinator@ojt.test | Ojt@Demo123 |
-| Supervisors (demo data) | supervisor1@ojt.test, supervisor2@ojt.test | Ojt@Demo123 |
-| Students (demo data) | student1@ojt.test ... student6@ojt.test | Ojt@Demo123 |
+Every account starts with the password `Ojt@Demo123` and must change it on first login.
 
-Every account must change its password on first login.
+| Role | Name | Email |
+|---|---|---|
+| Coordinator | | coordinator@ojt.test |
+| Supervisor | Ramon Villareal | ramon.villareal@brightpath.example.com |
+| Supervisor | Cynthia Alcantara | cynthia.alcantara@novatech.example.com |
+| Student | Fiona Dizon | fiona.dizon@example.com |
+| Student | Orlan Aguilar | orlan.aguilar@example.com |
+| Student | Oscar Ramos | oscar.ramos@example.com |
+| Student | Joy Gonzales | joy.gonzales@example.com |
+| Student | Oscar Mendoza | oscar.mendoza@example.com |
+| Student | Rafael Gatdula | rafael.gatdula@example.com |
+
+The full list of accounts is in `Data/DemoDataSeeder.cs`.
+
+| Student above | Scenario |
+|---|---|
+| Fiona Dizon | Completed placement with weekly report and evaluation |
+| Orlan Aguilar | Behind schedule, pending and rejected logs |
+| Oscar Ramos | Long-shift flag |
+| Joy Gonzales | Auto-closed log |
+| Oscar Mendoza | Adjusted log |
+| Rafael Gatdula | Two pending logs for "Approve week" |
+
+Fiona, Orlan, Oscar Ramos, Joy and Oscar Mendoza are under Ramon; Rafael is under Cynthia Alcantara.
+
+## Main rules
+- Students clock in and out; times come from the server. Shifts over 12 hours are flagged, and logs open for 24 hours are closed automatically.
+- Supervisors review by week. "Approve week" skips flagged logs.
+- Each supervisor belongs to one company, and placements must match it.
+- Students with a completed placement can view their logs but cannot clock in.
 
 ## Tests
 ```bash
-dotnet test
+dotnet test OjtMonitoringSystem.slnx
 ```
-xUnit project in `OjtMonitoringSystem.Tests` (progress calculations, behind-schedule rule, CSV export).
+xUnit project in `OjtMonitoringSystem.Tests`, 23 tests: progress and behind-schedule rules (15), CSV export (5), time log rules (3).
 
 ## Database provider
 `Database:Provider` in appsettings: `Sqlite` (default) or `SqlServer` (set `ConnectionStrings:DefaultConnection` too).
