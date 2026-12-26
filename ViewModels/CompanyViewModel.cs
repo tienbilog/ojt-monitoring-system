@@ -2,8 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace OjtMonitoringSystem.ViewModels;
 
-// A view model is the data a form (page) needs.
-// The [attributes] in square brackets are validation rules.
 public class CompanyViewModel
 {
     // 0 when creating a new company

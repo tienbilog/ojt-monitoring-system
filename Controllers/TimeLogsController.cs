@@ -11,12 +11,6 @@ using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
-
-// MS-005 / MS-006 (US-005, US-006), FSD v1.1: clock in/out, weekly supervisor review.
-//   Student:     Index, ClockIn, ClockOut, EditTasks   (own logs only)
-//   Supervisor:  Review, Approve, ApproveWeek, Reject, Adjust   (own interns only)
-//   Coordinator: Student/{placementId}                 (read-only)
-// The rules live in TimeLogCalculator; this controller does the lookups, the ownership checks and the saving.
 public class TimeLogsController : Controller
 {
     private readonly ApplicationDbContext _db;
@@ -31,10 +25,6 @@ public class TimeLogsController : Controller
         _progress = progress;
     }
 
-    // =====================================================================
-    // STUDENT
-    // =====================================================================
-
     [Authorize(Roles = Roles.Student)]
     [HttpGet]
     public async Task<IActionResult> Index()
@@ -44,7 +34,6 @@ public class TimeLogsController : Controller
         if (placement is null)
             return View(new StudentTimeLogsViewModel { HasPlacement = false });
 
-        // FSD 8.1: the free host has no scheduler, so the 12h flag and the 24h auto-close run on page load.
         await ApplyPageLoadChecksAsync(l => l.PlacementId == placement.PlacementId);
 
         var logs = await _db.TimeLogs.Where(l => l.PlacementId == placement.PlacementId).ToListAsync();
@@ -117,7 +106,6 @@ public class TimeLogsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ClockOut(string? tasksDone)
     {
-        // Look up the open log itself: the placement may have been Completed while the student was clocked in.
         var userId = User.GetUserId();
         var log = await _db.TimeLogs.FirstOrDefaultAsync(l =>
             l.Placement.StudentId == userId
@@ -174,7 +162,6 @@ public class TimeLogsController : Controller
         return View(ToTaskModel(log));
     }
 
-    // Only the tasks done can change. There are no time fields, so any time value in the request is ignored (TS-19).
     [Authorize(Roles = Roles.Student)]
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> EditTasks(int id, TaskEditViewModel model)
@@ -213,11 +200,7 @@ public class TimeLogsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // =====================================================================
-    // SUPERVISOR (weekly review)
-    // =====================================================================
-
-    // Route: /TimeLogs/Review?week=2026-12-21   (any date; the page shows the Monday-to-Sunday week that contains it)
+    // Route: /TimeLogs/Review?week=2026-12-21   
     [Authorize(Roles = Roles.Supervisor)]
     [HttpGet]
     public async Task<IActionResult> Review(DateTime? week)
@@ -287,7 +270,7 @@ public class TimeLogsController : Controller
         return ReviewRedirect(week);
     }
 
-    // "Approve week" (TS-24): approves the unflagged pending logs. Flagged logs stay Pending.
+    // "Approve week" (TS-24)
     [Authorize(Roles = Roles.Supervisor)]
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ApproveWeek(DateTime week)
@@ -358,7 +341,6 @@ public class TimeLogsController : Controller
         return ReviewRedirect(input.Week);
     }
 
-    // Adjust the time in and/or time out of a PENDING log with a remark (TS-22, TS-23, TS-25).
     [Authorize(Roles = Roles.Supervisor)]
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Adjust(AdjustLogInput input)
@@ -401,10 +383,6 @@ public class TimeLogsController : Controller
         return ReviewRedirect(input.Week);
     }
 
-    // =====================================================================
-    // COORDINATOR (read-only)
-    // =====================================================================
-
     // Route: /TimeLogs/Student/{id}  where id = the PlacementId (the monitoring page links here).
     [Authorize(Roles = Roles.Coordinator)]
     [HttpGet]
@@ -434,10 +412,6 @@ public class TimeLogsController : Controller
                         .ToList()
         });
     }
-
-    // =====================================================================
-    // Helpers
-    // =====================================================================
 
     private Task<Placement?> GetActivePlacementAsync(string? studentId) =>
         _db.Placements.FirstOrDefaultAsync(p =>

@@ -27,9 +27,6 @@ public class ProgressService : IProgressService
         // SQLite cannot sum decimals in a query — sum in memory
         decimal approved = ProgressCalculator.SumApprovedHours(placement.TimeLogs);
 
-        // A placement that already has the required hours is Completed (FSD data flow, step 6).
-        // Doing this here as well means it also corrects itself when the hours were not reached through
-        // an approval (seeded data, or the coordinator lowered the required hours).
         await CompleteIfDoneAsync(placement, approved);
 
         decimal required = placement.RequiredHours;

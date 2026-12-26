@@ -10,11 +10,6 @@ using OjtMonitoringSystem.Services.Contracts;
 using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
-
-// MS-008. Every action has its own role:
-//   Student     -> Index, Create, Edit   (their own reports only)
-//   Supervisor  -> Reviews, Review       (assigned students only)
-//   Coordinator -> All, Details          (read-only)
 public class WeeklyReportsController : Controller
 {
     private readonly ApplicationDbContext _db;
@@ -26,9 +21,6 @@ public class WeeklyReportsController : Controller
         _placementService = placementService;
     }
 
-    // =====================================================
-    // STUDENT
-    // =====================================================
 
     // GET /WeeklyReports  -> my reports
     [Authorize(Roles = Roles.Student)]
@@ -193,9 +185,6 @@ public class WeeklyReportsController : Controller
         return RedirectToAction("Index");
     }
 
-    // =====================================================
-    // SUPERVISOR
-    // =====================================================
 
     // GET /WeeklyReports/Reviews  -> reports of my students
     [Authorize(Roles = Roles.Supervisor)]
@@ -273,10 +262,6 @@ public class WeeklyReportsController : Controller
 
         return RedirectToAction("Reviews");
     }
-
-    // =====================================================
-    // COORDINATOR (read-only)
-    // =====================================================
 
     // GET /WeeklyReports/All  -> every report
     [Authorize(Roles = Roles.Coordinator)]

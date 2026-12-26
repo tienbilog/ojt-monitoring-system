@@ -6,9 +6,6 @@ namespace OjtMonitoringSystem.Data;
 
 public static class IdentitySeeder
 {
-    // Seeds the three roles and one Coordinator account.
-    // Email/password come from configuration (user-secrets), never from code:
-    //   Seed:CoordinatorEmail, Seed:CoordinatorPassword
     public static async Task SeedAsync(IServiceProvider services)
     {
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();

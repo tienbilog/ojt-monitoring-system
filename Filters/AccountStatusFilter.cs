@@ -5,12 +5,6 @@ using OjtMonitoringSystem.Models;
 
 namespace OjtMonitoringSystem.Filters;
 
-/// <summary>
-/// Runs on every MVC action for signed-in users:
-///  1. A deactivated (or deleted) account is signed out immediately.
-///  2. A user with MustChangePassword is sent to the change-password page
-///     until they change it (only the Account controller is reachable).
-/// </summary>
 public class AccountStatusFilter : IAsyncActionFilter
 {
     private readonly UserManager<ApplicationUser> _userManager;

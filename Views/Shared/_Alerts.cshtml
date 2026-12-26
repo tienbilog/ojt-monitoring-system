@@ -1,4 +1,3 @@
-@* Shows one-time messages set with TempData["Success"] / TempData["Error"]. *@
 @if (TempData["Success"] is string successMessage && !string.IsNullOrEmpty(successMessage))
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">

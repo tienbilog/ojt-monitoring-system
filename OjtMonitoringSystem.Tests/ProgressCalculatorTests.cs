@@ -5,8 +5,6 @@ using Xunit;
 
 namespace OjtMonitoringSystem.Tests;
 
-// Each [Fact] is one small test. Assert.Equal(expected, actual)
-// fails the test when the two values are different.
 public class ProgressCalculatorTests
 {
     // ---------- Remaining hours ----------
@@ -49,7 +47,6 @@ public class ProgressCalculatorTests
     }
 
     // ---------- Expected hours ----------
-    // Placement: Jan 1 to Jan 11 = 10 days, 300 required hours
 
     [Fact]
     public void Expected_IsHalfWayThroughThePlacement()
@@ -88,7 +85,6 @@ public class ProgressCalculatorTests
     }
 
     // ---------- Behind schedule ----------
-    // Half way through: expected = 150, 80% of that = 120
 
     [Fact]
     public void Behind_WhenApprovedIsBelow80PercentOfExpected()
@@ -150,7 +146,7 @@ public class ProgressCalculatorTests
         Assert.False(ProgressCalculator.IsBehindSchedule(300, 240, start, end, today));
     }
 
-    // ---------- Approved hours (MS-007, TS-17) ----------
+    // ---------- Approved hours ----------
 
     [Fact]
     public void SumApproved_CountsOnlyApprovedLogs()

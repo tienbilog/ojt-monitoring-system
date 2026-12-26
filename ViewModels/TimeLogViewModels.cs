@@ -4,8 +4,6 @@ using OjtMonitoringSystem.Services;
 
 namespace OjtMonitoringSystem.ViewModels;
 
-// FSD v1.1 time-log screens. Times are UTC in the database; the *Local properties are for display.
-
 public class TimeLogListItem
 {
     public int LogId { get; set; }
@@ -56,7 +54,7 @@ public class StudentTimeLogsViewModel
     public List<TimeLogListItem> Items { get; set; } = new();
 }
 
-// The only thing a student can edit on a log (FSD 9.1: times cannot be edited).
+// The only thing a student can edit on a log 
 public class TaskEditViewModel
 {
     public int LogId { get; set; }
@@ -96,8 +94,6 @@ public class AdjustLogInput
 {
     public int LogId { get; set; }
     public DateTime? Week { get; set; }
-
-    // Philippine time, from <input type="datetime-local">
     public DateTime? NewTimeIn { get; set; }
     public DateTime? NewTimeOut { get; set; }
 

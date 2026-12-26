@@ -9,8 +9,6 @@ using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// MS-004. Both roles may open the controller, but each action below
-// narrows it down: Create and Edit are Coordinator only.
 [Authorize(Roles = Roles.Coordinator + "," + Roles.Supervisor)]
 public class CompaniesController : Controller
 {
@@ -21,9 +19,6 @@ public class CompaniesController : Controller
         _db = db;
     }
 
-    // GET /Companies
-    // Coordinator: all companies.
-    // Supervisor: only the companies where they have a placement.
     public async Task<IActionResult> Index()
     {
         IQueryable<Company> query = _db.Companies;
@@ -75,8 +70,6 @@ public class CompaniesController : Controller
             ModelState.AddModelError("", ErrorMessages.CompanyCapacityReached);
         }
 
-        // Company names must be unique. Compare in lowercase because
-        // SQLite treats "Acme" and "acme" as different words.
         if (!string.IsNullOrWhiteSpace(model.Name))
         {
             string name = model.Name.Trim().ToLower();

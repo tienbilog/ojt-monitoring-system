@@ -13,7 +13,6 @@ public static class DemoDataSeeder
         var db = services.GetRequiredService<ApplicationDbContext>();
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
 
-        // Idempotent: don't seed twice
         if (await db.Companies.AnyAsync() ||
             await userManager.FindByEmailAsync("supervisor1@ojt.test") is not null) return;
 
@@ -115,9 +114,6 @@ public static class DemoDataSeeder
         db.Placements.AddRange(pCompleted, pBehind, pActive3, pActive4, pActive5, pActive6);
         await db.SaveChangesAsync();
 
-        // 5. TimeLogs (FSD v1.1: times are UTC, the day is the Philippine date; every log has an 8:00 to 17:00 shift
-        //    with the fixed 60-minute break unless a scenario below says otherwise)
-
         // Completed placement: 38 days * 8h = 304h Approved, which reaches the 300 required hours (TS-16)
         for (int d = 0; d < 38; d++)
             db.TimeLogs.Add(NewLog(pCompleted, d, LogStatus.Approved, $"Day {d + 1} tasks"));
@@ -137,8 +133,6 @@ public static class DemoDataSeeder
         foreach (var p in new[] { pActive3, pActive4, pActive5, pActive6 })
             for (int d = 0; d < 3; d++)
                 db.TimeLogs.Add(NewLog(p, d, LogStatus.Approved, $"Day {d + 1} tasks"));
-
-        // --- Scenarios for the weekly review (Supervisor One reviews Student 3; Supervisor Two reviews 4, 5 and 6) ---
 
         // Student 3: a LONG SHIFT (6:00 to 19:30, 13.5h session) -> flagged, individual decision needed (TS-20)
         var longShift = NewLog(pActive3, 3, LogStatus.Pending, "Overtime deployment support", startHour: 6, workedMinutes: 810);
@@ -196,8 +190,6 @@ public static class DemoDataSeeder
         await db.SaveChangesAsync();
     }
 
-    // A finished log: dayOffset days after the placement start, clocked in at startHour:startMinute (Philippine time)
-    // and worked for workedMinutes. Times are stored in UTC.
     private static TimeLog NewLog(Placement placement, int dayOffset, string status, string tasks,
         int startHour = 8, int startMinute = 0, int workedMinutes = 9 * 60)
     {

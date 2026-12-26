@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Evaluate student";
 
-    // One entry per rating criterion: field name (must match the view model), label, current value
     var criteria = new (string Name, string Label, int Value)[]
     {
         (nameof(Model.Punctuality), "Punctuality", Model.Punctuality),

@@ -5,12 +5,9 @@ using OjtMonitoringSystem.Constants;
 using OjtMonitoringSystem.Services;
 
 namespace OjtMonitoringSystem.ViewModels;
-
-// Used by the Create and Edit placement forms
 public class PlacementViewModel
 {
-    // 0 when creating a new placement
-    public int PlacementId { get; set; }
+        public int PlacementId { get; set; }
 
     [Required(ErrorMessage = "Please select a student.")]
     [Display(Name = "Student")]
@@ -40,8 +37,6 @@ public class PlacementViewModel
 
     public string Status { get; set; } = "Active";
 
-    // The controller fills these lists so the dropdowns have choices.
-    // [ValidateNever] tells ASP.NET not to check them when the form is submitted.
     [ValidateNever]
     public List<SelectListItem> Students { get; set; } = new List<SelectListItem>();
 
@@ -51,10 +46,6 @@ public class PlacementViewModel
     [ValidateNever]
     public List<SelectListItem> Companies { get; set; } = new List<SelectListItem>();
 
-    // Call this in the controller. Returns true if the dates are OK.
-    // Example:
-    //   if (!model.IsEndDateValid())
-    //       ModelState.AddModelError("EndDate", "End date must be after the start date.");
     public bool IsEndDateValid()
     {
         return EndDate.Date > StartDate.Date;

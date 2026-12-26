@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace OjtMonitoringSystem.ViewModels;
 
-// One row of hours data. Used by the coordinator table, the supervisor
-// student list and the CSV export, so all three always show the same numbers.
 public class HoursSummaryRowViewModel
 {
     public int PlacementId { get; set; }

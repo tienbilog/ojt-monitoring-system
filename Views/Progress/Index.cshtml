@@ -2,8 +2,6 @@
 
 @{
     ViewData["Title"] = "My progress";
-
-    // Always use "." for decimals inside the style attribute, whatever the language setting is
     string percentText = Model.PercentComplete.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }
 

@@ -10,7 +10,6 @@ using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
-// MS-003. Only the Coordinator creates, edits and cancels placements.
 [Authorize(Roles = Roles.Coordinator)]
 public class PlacementsController : Controller
 {
@@ -62,7 +61,6 @@ public class PlacementsController : Controller
             ModelState.AddModelError("EndDate", "End date must be after the start date.");
         }
 
-        // Make sure the posted ids are real students, supervisors and companies
         await CheckPeopleAndCompanyAsync(model, true);
 
         // One Active placement per student (E-008)
@@ -79,7 +77,7 @@ public class PlacementsController : Controller
 
         if (!ModelState.IsValid)
         {
-            await FillDropdownsAsync(model, true);   // lists are empty after a post, refill them
+            await FillDropdownsAsync(model, true);   
             return View(model);
         }
 
@@ -90,7 +88,7 @@ public class PlacementsController : Controller
         placement.StartDate = model.StartDate.Date;
         placement.EndDate = model.EndDate.Date;
         placement.RequiredHours = model.RequiredHours;
-        placement.Status = PlacementStatus.Active;   // set on the server, never from the form
+        placement.Status = PlacementStatus.Active;  
 
         try
         {
@@ -99,8 +97,7 @@ public class PlacementsController : Controller
         }
         catch (DbUpdateException)
         {
-            // The database's own "one Active placement per student" rule caught
-            // a case where two coordinators saved at the same moment.
+
             ModelState.AddModelError("StudentId", ErrorMessages.StudentAlreadyHasActivePlacement);
             await FillDropdownsAsync(model, true);
             return View(model);
@@ -210,11 +207,6 @@ public class PlacementsController : Controller
         return RedirectToAction("Index");
     }
 
-    // =====================================================
-    // Helpers
-    // =====================================================
-
-    // true if the id belongs to an active user with this role
     private async Task<bool> UserHasRoleAsync(string userId, string role)
     {
         ApplicationUser? user = await _userManager.FindByIdAsync(userId);
@@ -227,7 +219,6 @@ public class PlacementsController : Controller
         return await _userManager.IsInRoleAsync(user, role);
     }
 
-    // Never trust ids from a form: check they really exist.
     private async Task CheckPeopleAndCompanyAsync(PlacementViewModel model, bool checkStudent)
     {
         if (checkStudent && !string.IsNullOrEmpty(model.StudentId))
@@ -261,8 +252,6 @@ public class PlacementsController : Controller
                 "This supervisor does not work at the selected company.");
     }
 
-    // Fills the three dropdown lists from the database.
-    // onlyFreeStudents = true -> hide students who already have an Active placement
     private async Task FillDropdownsAsync(PlacementViewModel model, bool onlyFreeStudents)
     {
         // ids of students that already have an Active placement

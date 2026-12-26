@@ -24,7 +24,6 @@ public class ProgressController : Controller
         var model = new StudentProgressViewModel();
         var userId = User.GetUserId();
 
-        // Active placement first, otherwise the latest Completed one. Never a Cancelled one.
         var placement = await _placements.GetStudentViewPlacementAsync(userId ?? "");
 
         if (placement == null)

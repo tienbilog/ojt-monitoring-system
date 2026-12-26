@@ -11,46 +11,25 @@ public class TimeLog
     public int LogId { get; set; }
 
     public int PlacementId { get; set; }
-
-    // The Philippine date on which the student clocked in.
-    // It does not change when a supervisor adjusts the times.
     [Column(TypeName = "date")]
     public DateTime LogDate { get; set; }
-
-    // Set by the system at clock-in (UTC). Students can never enter or edit it.
     public DateTime TimeIn { get; set; }
-
-    // Null while the log is Open. Set at clock-out, or TimeIn + 24 hours on auto-close.
     public DateTime? TimeOut { get; set; }
-
-    // Stored per log so old logs do not change if the setting changes. Not entered by the student.
     public int BreakMinutes { get; set; } = AppLimits.DefaultBreakMinutes;
-
-    // Null while the log is Open. 0 <= Hours <= 24.
     [Column(TypeName = "decimal(4,2)")]
     public decimal? Hours { get; set; }
-
-    // Entered at clock-out. May be empty on an auto-closed log until the student fills it in.
     [MaxLength(500)]
     public string TasksDone { get; set; } = string.Empty;
-
-    // Open, Pending, Approved or Rejected. Only Approved logs count toward progress.
     [Required, MaxLength(20)]
     public string Status { get; set; } = LogStatus.Open;
 
     public bool IsFlagged { get; set; }
-
-    // LongShift or AutoClosed (see FlagReasons). Required when IsFlagged.
     [MaxLength(20)]
     public string? FlagReason { get; set; }
 
     public bool IsAdjusted { get; set; }
-
-    // Filled the first time a supervisor adjusts the log, and never overwritten afterwards.
     public DateTime? OriginalTimeIn { get; set; }
     public DateTime? OriginalTimeOut { get; set; }
-
-    // Required when Status = Rejected. Also holds the remark for an adjustment.
     [MaxLength(300)]
     public string? SupervisorRemarks { get; set; }
 

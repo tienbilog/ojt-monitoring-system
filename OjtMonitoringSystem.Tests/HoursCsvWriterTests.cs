@@ -6,8 +6,7 @@ namespace OjtMonitoringSystem.Tests;
 
 public class HoursCsvWriterTests
 {
-    // Helper: makes one row so each test stays short
-    private static HoursSummaryRowViewModel MakeRow(string student, string company)
+        private static HoursSummaryRowViewModel MakeRow(string student, string company)
     {
         HoursSummaryRowViewModel row = new HoursSummaryRowViewModel();
         row.StudentName = student;

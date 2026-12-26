@@ -3,23 +3,11 @@ using OjtMonitoringSystem.Models;
 
 namespace OjtMonitoringSystem.Services;
 
-/// <summary>A validation problem for one field (Field matches the input property name).</summary>
 public sealed record TimeLogError(string Field, string Message);
-
-/// <summary>
-/// The time-log rules of FSD v1.1 (MS-005, MS-006) as plain code: no database, no HTTP,
-/// so every rule can be unit tested. The controller does the lookups and the saving.
-/// All times passed in or stored on the log are UTC unless a parameter says "local".
-/// </summary>
 public static class TimeLogCalculator
 {
-    /// <summary>The fixed break deducted from every log.</summary>
-    public const int DefaultBreakMinutes = AppLimits.DefaultBreakMinutes;
-
-    /// <summary>A clock-in running longer than this gets a warning flag (the timer keeps running).</summary>
+        public const int DefaultBreakMinutes = AppLimits.DefaultBreakMinutes;
     public static readonly TimeSpan LongShiftAfter = TimeSpan.FromHours(12);
-
-    /// <summary>A clock-in still open after this is closed by the system.</summary>
     public static readonly TimeSpan AutoCloseAfter = TimeSpan.FromHours(24);
 
     public const string LongShiftWarning = "Long shift: hours may not be accurate.";
@@ -28,11 +16,6 @@ public static class TimeLogCalculator
 
     // ------------------------------------------------------------ hours
 
-    /// <summary>
-    /// Hours = (timeOut - timeIn) - breakMinutes, rounded to 2 decimals (halves round up),
-    /// and 0 if the result is negative (FSD 7.2 D).
-    /// Example (TS-05): 08:00 to 17:00 with a 60-minute break = 8.00.
-    /// </summary>
     public static decimal ComputeHours(DateTime timeIn, DateTime timeOut, int breakMinutes)
     {
         var minutes = (decimal)(timeOut - timeIn).Ticks / TimeSpan.TicksPerMinute - breakMinutes;
@@ -41,16 +24,10 @@ public static class TimeLogCalculator
     }
 
     // ------------------------------------------------------------ 12 / 24 hour rules
-
-    /// <summary>More than 12 hours since clock-in (TS-20).</summary>
     public static bool IsLongShift(DateTime timeIn, DateTime now) => now - timeIn > LongShiftAfter;
-
-    /// <summary>More than 24 hours since clock-in (TS-21).</summary>
     public static bool IsAutoCloseDue(DateTime timeIn, DateTime now) => now - timeIn > AutoCloseAfter;
 
     // ------------------------------------------------------------ clock in / out
-
-    /// <summary>A new Open log. LogDate is the Philippine date of the clock-in. Times come from the server clock.</summary>
     public static TimeLog NewOpenLog(int placementId, DateTime utcNow) => new()
     {
         PlacementId = placementId,
@@ -61,10 +38,6 @@ public static class TimeLogCalculator
         TasksDone = string.Empty
     };
 
-    /// <summary>
-    /// The first reason a clock-in is not allowed, or null if it is allowed. Order matters:
-    /// placement (E-009), then an already open clock-in (E-014), then a log for this date (E-005).
-    /// </summary>
     public static string? ValidateClockIn(
         DateTime localDate,
         bool hasActivePlacement,
@@ -83,11 +56,6 @@ public static class TimeLogCalculator
         return null;
     }
 
-    /// <summary>
-    /// Clock-out: the server sets TimeOut, deducts the fixed break, computes the hours and saves the log as Pending.
-    /// A session that ran past 12 hours is flagged "LongShift". Call the page-load checks first so a clock-in older
-    /// than 24 hours is auto-closed instead.
-    /// </summary>
     public static void ClockOut(TimeLog log, DateTime utcNow, string tasksDone)
     {
         log.TimeOut = utcNow;
@@ -101,12 +69,6 @@ public static class TimeLogCalculator
             log.FlagReason = FlagReasons.LongShift;
         }
     }
-
-    /// <summary>
-    /// The page-load check (the free hosting has no scheduler): for one Open log,
-    /// auto-close it at TimeIn + 24 hours when it is overdue, otherwise flag a long shift.
-    /// Returns true if the log changed.
-    /// </summary>
     public static bool ApplyPageLoadChecks(TimeLog log, DateTime utcNow)
     {
         if (log.Status != LogStatus.Open) return false;
@@ -132,8 +94,6 @@ public static class TimeLogCalculator
     }
 
     // ------------------------------------------------------------ weekly review
-
-    /// <summary>The Monday of the week that contains this date (weeks run Monday to Sunday).</summary>
     public static DateTime WeekStart(DateTime date)
     {
         var d = date.Date;
@@ -141,10 +101,6 @@ public static class TimeLogCalculator
         return d.AddDays(-daysSinceMonday);
     }
 
-    /// <summary>
-    /// "Approve week" (TS-24): the Pending, unflagged logs whose LogDate is in the week.
-    /// Flagged logs are left out: they need an individual decision.
-    /// </summary>
     public static List<TimeLog> GetApprovableInWeek(IEnumerable<TimeLog> logs, DateTime weekStart)
     {
         var start = weekStart.Date;
@@ -155,10 +111,6 @@ public static class TimeLogCalculator
             .ToList();
     }
 
-    /// <summary>
-    /// Checks a supervisor's adjustment (TS-23): a remark is required (E-007), and the adjusted
-    /// time out must be later than the time in. Times are UTC.
-    /// </summary>
     public static List<TimeLogError> ValidateAdjustment(DateTime newTimeIn, DateTime newTimeOut, string? remarks)
     {
         var errors = new List<TimeLogError>();
@@ -174,10 +126,6 @@ public static class TimeLogCalculator
         return errors;
     }
 
-    /// <summary>
-    /// Applies an adjustment (TS-22): the original times are kept the first time and never overwritten,
-    /// the hours are recomputed and the log is marked Adjusted. LogDate does not change.
-    /// </summary>
     public static void ApplyAdjustment(TimeLog log, DateTime newTimeIn, DateTime newTimeOut)
     {
         log.OriginalTimeIn ??= log.TimeIn;

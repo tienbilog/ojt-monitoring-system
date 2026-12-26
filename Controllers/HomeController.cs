@@ -14,7 +14,6 @@ namespace OjtMonitoringSystem.Controllers
             if (User.IsInRole(Roles.Supervisor))  return RedirectToAction("Supervisor", "Dashboard");
             if (User.IsInRole(Roles.Student))     return RedirectToAction("Student", "Dashboard");
 
-            // Signed in but with no known role: send back to login.
             return RedirectToAction("Login", "Account");
         }
 
