@@ -22,6 +22,7 @@ namespace OjtMonitoringSystem
             options.Filters.Add<AccountStatusFilter>();   // deactivated / must-change-password
             });
 
+            // Database:Provider = "Sqlite" (default, zero setup) or "SqlServer" (Azure SQL / LocalDB / hosted)
             var provider = builder.Configuration["Database:Provider"] ?? "Sqlite";
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -54,9 +55,11 @@ namespace OjtMonitoringSystem
 
             var app = builder.Build();
 
+            // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Home/Error");
+                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
@@ -72,6 +75,8 @@ namespace OjtMonitoringSystem
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
 
+            // Create the schema straight from the entity classes (no migrations for this 2-day project),
+            // then seed roles and the Coordinator account.
             using (var scope = app.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

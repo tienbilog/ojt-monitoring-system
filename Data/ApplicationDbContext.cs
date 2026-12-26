@@ -19,7 +19,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         base.OnModelCreating(b);
 
-        // DB-level CHECK constraints are applied on SQL Server only
+        // DB-level CHECK constraints are applied on SQL Server only (the app validates everywhere).
         var useChecks = Database.IsSqlServer();
 
         // ---- ApplicationUser: unique email + unique student number ----
@@ -36,7 +36,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(c => c.MoaStatus).HasDefaultValue(MoaStatus.Pending);
         });
 
-        // ---- Placement ----
+        // ---- Placement (two FKs to the same user table, no cascade) ----
         b.Entity<Placement>(e =>
         {
             e.HasOne(p => p.Student).WithMany(u => u.StudentPlacements)
@@ -89,7 +89,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasIndex(r => new { r.PlacementId, r.WeekStartDate }).IsUnique();
         });
 
-        // ---- Evaluation ----
+        // ---- Evaluation (one per placement) ----
         b.Entity<Evaluation>(e =>
         {
             e.HasOne(v => v.Placement).WithOne(p => p.Evaluation)

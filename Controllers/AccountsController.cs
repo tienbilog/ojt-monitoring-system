@@ -11,6 +11,8 @@ using OjtMonitoringSystem.ViewModels;
 
 namespace OjtMonitoringSystem.Controllers;
 
+// MS-002 / US-002: the Coordinator manages Student and Supervisor accounts.
+// (AccountController = login/logout/change password. AccountsController = account management.)
 [Authorize(Roles = Roles.Coordinator)]
 public class AccountsController : Controller
 {
@@ -286,7 +288,7 @@ public class AccountsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // ---------- Reset password ----------
+    // ---------- Reset password (addition: so a lost initial password is not a dead end) ----------
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ResetPassword(string id)
@@ -322,7 +324,7 @@ public class AccountsController : Controller
         return RedirectToAction(nameof(Created));
     }
 
-    // Only Student and Supervisor accounts are managed here.
+    // Only Student and Supervisor accounts are managed here (never the Coordinator).
     private async Task<(ApplicationUser? User, bool IsStudent)> FindManagedAsync(string id)
     {
         var user = await _userManager.FindByIdAsync(id);
